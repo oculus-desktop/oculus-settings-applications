@@ -15,6 +15,7 @@ plug_files = files(
     'Defaults/AppChooserButton.vala',
     'Defaults/AppChooserButtonRow.vala',
     'Defaults/DefaultPlug.vala',
+    'Sources/SourcesPage.vala',
     'Permissions/Backend/App.vala',
     'Permissions/Backend/AppManager.vala',
     'Permissions/Backend/FlatpakManager.vala',

@@ -24,6 +24,7 @@ public class Applications.Plug : Switchboard.Plug {
     public const string DEFAULTS = "preferences-system";
     public const string STARTUP = "preferences-desktop-startup";
     public const string PERMISSIONS = "permissions";
+    public const string SOURCES = "system-software-install";
 
     private Gtk.Paned paned;
     private Gtk.Stack stack;
@@ -37,11 +38,12 @@ public class Applications.Plug : Switchboard.Plug {
         settings.set ("applications/defaults", DEFAULTS);
         settings.set ("applications/startup", STARTUP);
         settings.set ("applications/permissions", PERMISSIONS);
+        settings.set ("applications/sources", SOURCES);
 
         Object (
             category: Category.PERSONAL,
             code_name: "io.elementary.settings.applications",
-            description: _("Manage default apps, startup apps, and app permissions"),
+            description: _("Manage default apps, startup apps, app permissions, and software sources"),
             display_name: _("Applications"),
             icon: "io.elementary.settings.applications",
             supported_settings: settings
@@ -55,6 +57,7 @@ public class Applications.Plug : Switchboard.Plug {
             stack = new Gtk.Stack ();
             stack.add_named (new Defaults.Plug (), DEFAULTS);
             stack.add_named (new Startup.Plug (), STARTUP);
+            stack.add_named (new SoftwareSources.Plug (), SOURCES);
             stack.add_named (app_settings_view, PERMISSIONS);
 
             var sidebar = new Sidebar (stack);
@@ -88,6 +91,7 @@ public class Applications.Plug : Switchboard.Plug {
             case STARTUP:
             case DEFAULTS:
             case PERMISSIONS:
+            case SOURCES:
                 stack.set_visible_child_name (location);
                 break;
             default:
@@ -103,6 +107,10 @@ public class Applications.Plug : Switchboard.Plug {
         );
         search_results.set ("%s → %s".printf (display_name, _("Startup")), STARTUP);
         search_results.set ("%s → %s".printf (display_name, _("Default Apps")), DEFAULTS);
+        search_results.set ("%s → %s".printf (display_name, _("Software Sources")), SOURCES);
+        search_results.set ("%s → %s".printf (display_name, _("Flathub")), SOURCES);
+        search_results.set ("%s → %s".printf (display_name, _("Flatpak")), SOURCES);
+        search_results.set ("%s → %s".printf (display_name, _("Codecs")), SOURCES);
         search_results.set ("%s → %s".printf (display_name, _("Permissions")), PERMISSIONS);
         search_results.set ("%s → %s".printf (display_name, _("Sandboxing")), PERMISSIONS);
         search_results.set ("%s → %s".printf (display_name, _("Confinement")), PERMISSIONS);

@@ -25,6 +25,10 @@ public class Applications.Sidebar : Gtk.Box {
             _("Startup"), Plug.STARTUP
         );
 
+        var sources_row = new SimpleSidebarRow (
+            _("Software Sources"), Plug.SOURCES
+        );
+
         search_entry = new Gtk.SearchEntry () {
             placeholder_text = _("Search Apps"),
             margin_top = 6,
@@ -60,6 +64,7 @@ public class Applications.Sidebar : Gtk.Box {
         listbox.set_sort_func (sort_func);
         listbox.append (defaults_row);
         listbox.append (startup_row);
+        listbox.append (sources_row);
 
         var scrolled_window = new Gtk.ScrolledWindow () {
             child = listbox,
