@@ -27,6 +27,8 @@ public class Permissions.Backend.App : GLib.Object {
     public string name { get; private set; }
     public string? description { get; private set; default = null; }
     public Icon icon { get; private set; }
+    /** The app's own PrefersNonDefaultGPU desktop-file key: it wants the discrete GPU unless told otherwise */
+    public bool prefers_nondefault_gpu { get; private set; default = false; }
     public GenericArray<Backend.PermissionSettings> settings;
 
     public static GLib.HashTable <unowned string, unowned string> permission_names { get; private set; }
@@ -57,6 +59,7 @@ public class Permissions.Backend.App : GLib.Object {
             name = appinfo.get_name ();
             icon = appinfo.get_icon () ?? new ThemedIcon ("application-default-icon");
             description = appinfo.get_description ();
+            prefers_nondefault_gpu = appinfo.get_boolean ("PrefersNonDefaultGPU");
         } else {
             icon = new ThemedIcon ("application-default-icon");
             name = id;

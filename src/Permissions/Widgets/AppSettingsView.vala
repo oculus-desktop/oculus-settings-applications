@@ -38,6 +38,11 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
     private Gtk.ListBox sandbox_box;
     private Gtk.ListBox permission_box;
     private Gtk.Button reset_button;
+    private Gtk.Box graphics_section;
+    private Adw.ActionRow graphics_current_row;
+    private Adw.ComboRow graphics_plugged_in_row;
+    private Adw.ComboRow graphics_battery_row;
+    private bool updating_graphics = false;
     private PermissionSettingsWidget background_row;
     private PermissionSettingsWidget notifications_row;
     private PermissionSettingsWidget location_row;
@@ -71,10 +76,13 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
             halign = END
         };
 
+        build_graphics_section ();
+
         var box = new Gtk.Box (VERTICAL, 12);
         box.append (permission_box);
         box.append (sandbox_header);
         box.append (sandbox_box);
+        box.append (graphics_section);
         box.append (reset_button);
 
         child = box;
@@ -102,9 +110,110 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
         });
     }
 
+    // Graphics card choices, only shown on computers with two graphics cards (for example NVIDIA Optimus laptops)
+    private void build_graphics_section () {
+        graphics_current_row = new Adw.ActionRow () {
+            title = _("Currently Uses")
+        };
+
+        graphics_plugged_in_row = new Adw.ComboRow () {
+            title = _("When Plugged In")
+        };
+
+        graphics_battery_row = new Adw.ComboRow () {
+            title = _("On Battery")
+        };
+
+        var graphics_box = new Gtk.ListBox () {
+            hexpand = true,
+            selection_mode = NONE
+        };
+        graphics_box.add_css_class ("boxed-list");
+        graphics_box.append (graphics_current_row);
+        graphics_box.append (graphics_plugged_in_row);
+        graphics_box.append (graphics_battery_row);
+
+        var graphics_header = new Granite.HeaderLabel (_("Graphics")) {
+            halign = FILL,
+            mnemonic_widget = graphics_box,
+            secondary_text = _("Choose which graphics card this app uses. This only applies when the app is opened from the dock or the Applications menu; apps started any other way, such as from a terminal or at login, use their default.")
+        };
+
+        graphics_section = new Gtk.Box (VERTICAL, 6) {
+            visible = false
+        };
+        graphics_section.append (graphics_header);
+        graphics_section.append (graphics_box);
+
+        graphics_plugged_in_row.notify["selected"].connect (save_graphics_choices);
+        graphics_battery_row.notify["selected"].connect (save_graphics_choices);
+        Backend.GpuSettings.get_default ().changed.connect (update_graphics);
+    }
+
+    private const string[] GRAPHICS_CHOICES = { "default", "integrated", "discrete" };
+
+    private void update_graphics () {
+        var gpu = Backend.GpuSettings.get_default ();
+        graphics_section.visible = selected_app != null && gpu.available;
+        if (!graphics_section.visible) {
+            return;
+        }
+
+        updating_graphics = true;
+
+        var integrated_name = gpu.get_gpu_name (true);
+        var discrete_name = gpu.get_gpu_name (false);
+        // The first entry says what "default" means for this app, so it is never a bare "Default"
+        var default_name = selected_app.prefers_nondefault_gpu ? discrete_name : integrated_name;
+
+        var model = new Gtk.StringList (null);
+        model.append (_("Default (%s)").printf (default_name));
+        model.append (integrated_name);
+        model.append (discrete_name);
+        graphics_plugged_in_row.model = model;
+
+        var model_battery = new Gtk.StringList (null);
+        model_battery.append (_("Default (%s)").printf (default_name));
+        model_battery.append (integrated_name);
+        model_battery.append (discrete_name);
+        graphics_battery_row.model = model_battery;
+
+        var choices = gpu.get_choices (selected_app.id);
+        graphics_plugged_in_row.selected = choice_to_index (choices[0]);
+        graphics_battery_row.selected = choice_to_index (choices[1]);
+
+        var in_use = gpu.get_gpu_name (gpu.use_default_gpu (selected_app.id, selected_app.prefers_nondefault_gpu));
+        graphics_current_row.subtitle = gpu.on_battery
+            ? _("%s, because the computer is running on battery").printf (in_use)
+            : _("%s, because the computer is plugged in").printf (in_use);
+
+        updating_graphics = false;
+    }
+
+    private uint choice_to_index (string choice) {
+        for (uint i = 0; i < GRAPHICS_CHOICES.length; i++) {
+            if (GRAPHICS_CHOICES[i] == choice) {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    private void save_graphics_choices () {
+        if (updating_graphics || selected_app == null) {
+            return;
+        }
+
+        var plugged_in = GRAPHICS_CHOICES[uint.min (graphics_plugged_in_row.selected, 2)];
+        var battery = GRAPHICS_CHOICES[uint.min (graphics_battery_row.selected, 2)];
+        Backend.GpuSettings.get_default ().set_choices (selected_app.id, plugged_in, battery);
+    }
+
     private void update_view () {
         permission_box.remove_all ();
         sandbox_box.remove_all ();
+        update_graphics ();
 
         if (selected_app == null) {
             sensitive = false;

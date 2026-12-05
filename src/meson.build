@@ -18,6 +18,7 @@ plug_files = files(
     'Permissions/Backend/App.vala',
     'Permissions/Backend/AppManager.vala',
     'Permissions/Backend/FlatpakManager.vala',
+    'Permissions/Backend/GpuSettings.vala',
     'Permissions/Backend/PermissionSettings.vala',
     'Permissions/Backend/PermissionStore.vala',
     'Permissions/Widgets/AppSettingsView.vala',

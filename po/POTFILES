@@ -1,6 +1,7 @@
 src/Plug.vala
 src/Sidebar.vala
 src/Permissions/Backend/App.vala
+src/Permissions/Backend/GpuSettings.vala
 src/Permissions/Backend/PermissionStore.vala
 src/Permissions/Widgets/AppSettingsView.vala
 src/Permissions/Widgets/SidebarRow.vala
