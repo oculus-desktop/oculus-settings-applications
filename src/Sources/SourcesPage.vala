@@ -47,7 +47,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         };
         sources_list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
 
-        add_source (OCULUS, "io.elementary.appcenter", _("Oculus Apps"),
+        add_source (OCULUS, "com.oculusdesktop.software", _("Oculus Apps"),
             _("Apps built and tested for %s.").printf (os_name), false);
         add_source (FEDORA, "oculus-source-fedora", _("Fedora Flatpaks"), _("Apps built and signed by the Fedora Project."), false);
         add_source (FLATHUB_FILTERED, "oculus-source-flathub", _("Flathub (filtered)"),

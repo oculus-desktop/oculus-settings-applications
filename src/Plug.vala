@@ -42,10 +42,10 @@ public class Applications.Plug : Switchboard.Plug {
 
         Object (
             category: Category.PERSONAL,
-            code_name: "io.elementary.settings.applications",
+            code_name: "com.oculusdesktop.settings.applications",
             description: _("Manage default apps, startup apps, app permissions, and software sources"),
             display_name: _("Applications"),
-            icon: "io.elementary.settings.applications",
+            icon: "com.oculusdesktop.settings.applications",
             supported_settings: settings
         );
     }

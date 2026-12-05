@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="addon">
-  <id>io.elementary.settings.applications</id>
-  <extends>io.elementary.settings</extends>
-  <translation type="gettext">io.elementary.settings.applications</translation>
+  <id>com.oculusdesktop.settings.applications</id>
+  <extends>com.oculusdesktop.settings</extends>
+  <translation type="gettext">com.oculusdesktop.settings.applications</translation>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-2.0+</project_license>
 
-  <icon type="stock">io.elementary.settings.applications</icon>
+  <icon type="stock">com.oculusdesktop.settings.applications</icon>
   <name>Applications Settings</name>
   <summary>Manage default and startup applications</summary>
   <description>
@@ -37,6 +37,11 @@
   <project_group>Oculus Desktop</project_group>
 
   <releases>
+    <release version="27.0" date="2026-12-05" urgency="medium">
+      <description>
+        <p>Part of Oculus Desktop 27.0.</p>
+      </description>
+    </release>
     <release version="8.3.0" date="2026-02-05" urgency="medium">
       <description>
         <p>Minor updates:</p>
