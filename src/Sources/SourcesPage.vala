@@ -312,6 +312,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
                 FileUtils.get_data (definition_path (name), out contents);
                 remote = new Flatpak.Remote.from_file (name, new Bytes (contents));
                 apply_filter (remote, id);
+                apply_gpg_verify (remote, id);
                 remote.set_prio (priority (id));
                 installation.add_remote (remote, true, null);
                 refresh_appstream (installation, name);
@@ -320,6 +321,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
 
             remote.set_disabled (false);
             apply_filter (remote, id);
+            apply_gpg_verify (remote, id);
             if (is_known_remote (name)) {
                 remote.set_prio (priority (id));
             }
@@ -335,6 +337,14 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
             installation.update_appstream_sync (name, null, null, null);
         } catch (Error e) {
             warning ("Couldn't refresh the catalog of %s: %s", name, e.message);
+        }
+    }
+
+    // The definitions of Flathub and FlatPark carry a signing key, but libflatpak doesn't turn verification on from it.
+    // Without gpg-verify an unprivileged user can't pull from the remote, so refreshing its catalog fails.
+    private static void apply_gpg_verify (Flatpak.Remote remote, string id) {
+        if (id != OCULUS && id != FEDORA) {
+            remote.set_gpg_verify (true);
         }
     }
 
