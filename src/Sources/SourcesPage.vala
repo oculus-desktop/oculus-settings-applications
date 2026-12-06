@@ -314,6 +314,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
                 apply_filter (remote, id);
                 remote.set_prio (priority (id));
                 installation.add_remote (remote, true, null);
+                refresh_appstream (installation, name);
                 return;
             }
 
@@ -323,7 +324,18 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
                 remote.set_prio (priority (id));
             }
             installation.modify_remote (remote, null);
+            refresh_appstream (installation, name);
         });
+    }
+
+    // Software lists apps from the remote's AppStream catalog, which libflatpak doesn't download when a remote is
+    // added or re-enabled. A failed refresh isn't fatal: the remote stays enabled and the catalog updates later.
+    private static void refresh_appstream (Flatpak.Installation installation, string name) {
+        try {
+            installation.update_appstream_sync (name, null, null, null);
+        } catch (Error e) {
+            warning ("Couldn't refresh the catalog of %s: %s", name, e.message);
+        }
     }
 
     private static void apply_filter (Flatpak.Remote remote, string id) {
