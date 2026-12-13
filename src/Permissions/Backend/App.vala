@@ -22,7 +22,10 @@
 */
 
 public class Permissions.Backend.App : GLib.Object {
-    public Flatpak.InstalledRef installed_ref { get; construct; }
+    /** Null for a game launcher, which has no sandbox of its own */
+    public Flatpak.InstalledRef? installed_ref { get; construct; }
+    public DesktopAppInfo? launcher { get; construct; }
+    public bool is_game { get { return launcher != null; } }
     public string id { get; private set; }
     public string name { get; private set; }
     public string? description { get; private set; default = null; }
@@ -39,6 +42,11 @@ public class Permissions.Backend.App : GLib.Object {
         Object (installed_ref: installed_ref);
     }
 
+    /** A game in Steam's or Lutris's library, of which only the graphics card can be chosen */
+    public App.game (DesktopAppInfo launcher) {
+        Object (launcher: launcher);
+    }
+
     static construct {
         permission_names = new GLib.HashTable <unowned string, unowned string> (str_hash, str_equal);
         permission_names["filesystems=home"] = _("Home Folder");
@@ -52,6 +60,11 @@ public class Permissions.Backend.App : GLib.Object {
     }
 
     construct {
+        if (launcher != null) {
+            load_launcher ();
+            return;
+        }
+
         id = installed_ref.get_name ();
 
         var appinfo = new GLib.DesktopAppInfo (id + ".desktop");
@@ -146,6 +159,17 @@ public class Permissions.Backend.App : GLib.Object {
         notify["settings"].connect (save_overrides);
 
         save_overrides ();
+    }
+
+    private void load_launcher () {
+        var desktop_id = launcher.get_id ();
+        // The id the Dock and the Applications menu look the choice up by
+        id = desktop_id.substring (0, desktop_id.length - ".desktop".length);
+        name = launcher.get_name ();
+        icon = launcher.get_icon () ?? new ThemedIcon ("application-default-icon");
+        description = launcher.get_description ();
+        prefers_nondefault_gpu = launcher.get_boolean ("PrefersNonDefaultGPU");
+        settings = new GenericArray<Backend.PermissionSettings> ();
     }
 
     private string get_overrides_path () {

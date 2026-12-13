@@ -47,6 +47,31 @@ public class Permissions.Backend.AppManager : GLib.Object {
         } catch (Error e) {
             critical ("Unable to get flatpak system installation : %s", e.message);
         }
+
+        // Without a second graphics card there would be nothing to set for them
+        if (GpuSettings.get_default ().available) {
+            get_game_launchers ();
+        }
+    }
+
+    // oculus-settings-daemon makes a launcher for each Steam and Lutris game; Lutris also makes its own shortcuts
+    private void get_game_launchers () {
+        foreach (unowned var info in AppInfo.get_all ()) {
+            var launcher = info as DesktopAppInfo;
+            var desktop_id = info.get_id ();
+            if (launcher == null || desktop_id == null || !info.should_show () || !desktop_id.has_suffix (".desktop")) {
+                continue;
+            }
+
+            if (!desktop_id.has_prefix ("com.oculusdesktop.steamgame.") && !desktop_id.has_prefix ("net.lutris.")) {
+                continue;
+            }
+
+            var id = desktop_id.substring (0, desktop_id.length - ".desktop".length);
+            if (apps[id] == null) {
+                apps.insert (id, new Backend.App.game (launcher));
+            }
+        }
     }
 
     private void get_apps_for_installation (Flatpak.Installation installation) {

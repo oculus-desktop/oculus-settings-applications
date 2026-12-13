@@ -38,7 +38,11 @@ public class Permissions.SidebarRow : Gtk.ListBoxRow {
             app.settings.get (i).notify.connect (update_description);
         }
 
-        update_description ();
+        if (app.is_game) {
+            header_label.secondary_text = _("Game");
+        } else {
+            update_description ();
+        }
     }
 
     private void update_description () {

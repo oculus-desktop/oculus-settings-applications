@@ -39,6 +39,8 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
     private Gtk.ListBox permission_box;
     private Gtk.Button reset_button;
     private Gtk.Box graphics_section;
+    private Granite.HeaderLabel graphics_header;
+    private Granite.HeaderLabel sandbox_header;
     private Adw.ActionRow graphics_current_row;
     private Adw.ComboRow graphics_plugged_in_row;
     private Adw.ComboRow graphics_battery_row;
@@ -66,7 +68,7 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
         sandbox_box.add_css_class ("boxed-list");
         sandbox_box.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
 
-        var sandbox_header = new Granite.HeaderLabel (_("Advanced System Access")) {
+        sandbox_header = new Granite.HeaderLabel (_("Advanced System Access")) {
             halign = FILL,
             mnemonic_widget = sandbox_box,
             secondary_text = _("Access to system features can be restricted to make apps more secure, but some apps may not function properly without it")
@@ -133,10 +135,9 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
         graphics_box.append (graphics_plugged_in_row);
         graphics_box.append (graphics_battery_row);
 
-        var graphics_header = new Granite.HeaderLabel (_("Graphics")) {
+        graphics_header = new Granite.HeaderLabel (_("Graphics")) {
             halign = FILL,
-            mnemonic_widget = graphics_box,
-            secondary_text = _("Choose which graphics card this app uses. This only applies when the app is opened from the dock or the Applications menu; apps started any other way, such as from a terminal or at login, use their default.")
+            mnemonic_widget = graphics_box
         };
 
         graphics_section = new Gtk.Box (VERTICAL, 6) {
@@ -160,6 +161,14 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
         }
 
         updating_graphics = true;
+
+        if (selected_app.is_game) {
+            graphics_header.secondary_text = _("Choose which graphics card this game uses. This applies when opening the game also starts Steam or Lutris; if it is already running, the game uses the same card as it does.");
+        } else if (selected_app.id == "com.valvesoftware.Steam" || selected_app.id == "net.lutris.Lutris") {
+            graphics_header.secondary_text = _("Choose which graphics card this app and its games use. A change applies the next time the app starts.");
+        } else {
+            graphics_header.secondary_text = _("Choose which graphics card this app uses. This only applies when the app is opened from the dock or the Applications menu; apps started any other way, such as from a terminal or at login, use their default.");
+        }
 
         var integrated_name = gpu.get_gpu_name (true);
         var discrete_name = gpu.get_gpu_name (false);
@@ -214,6 +223,13 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
         permission_box.remove_all ();
         sandbox_box.remove_all ();
         update_graphics ();
+
+        // A game has no sandbox or permissions of its own
+        var sandboxed = selected_app == null || !selected_app.is_game;
+        permission_box.visible = sandboxed;
+        sandbox_header.visible = sandboxed;
+        sandbox_box.visible = sandboxed;
+        reset_button.visible = sandboxed;
 
         if (selected_app == null) {
             sensitive = false;
@@ -277,6 +293,15 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
 
             sandbox_box.append (override_row);
         });
+
+        if (selected_app.is_game) {
+            sensitive = true;
+            update_property (Gtk.AccessibleProperty.LABEL, _("%s settings").printf (selected_app.name), -1);
+            title = selected_app.name;
+            description = selected_app.description;
+            icon = selected_app.icon;
+            return;
+        }
 
         var permission_store = PermissionStore.get_default ();
 
@@ -352,6 +377,10 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
     }
 
     private async void update_permissions () {
+        if (selected_app == null || selected_app.is_game) {
+            return;
+        }
+
         var permission_store = PermissionStore.get_default ();
         if (permission_store.dbus == null) {
             permission_box.sensitive = false;
