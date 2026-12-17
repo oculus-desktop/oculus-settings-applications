@@ -35,6 +35,27 @@ public class Permissions.Backend.GpuSettings : GLib.Object {
 
     private GpuSettings () {}
 
+    private const string STATUS_PATH = "/run/oculus/gpu-mode.json";
+    private bool dual_gpu = false;
+    private GLib.FileMonitor? status_monitor = null;
+
+    private void update_available () {
+        bool choice = true;
+        try {
+            string contents;
+            GLib.FileUtils.get_contents (STATUS_PATH, out contents);
+            choice = !contents.contains ("\"gpu_choice\":false");
+        } catch (GLib.FileError e) {
+            // No NVIDIA graphics: nothing limits the choice
+        }
+
+        var now = settings != null && dual_gpu && choice;
+        if (now != available) {
+            available = now;
+            changed ();
+        }
+    }
+
     construct {
         var source = GLib.SettingsSchemaSource.get_default ();
         if (source != null && source.lookup (SCHEMA_ID, true) != null) {
@@ -48,10 +69,19 @@ public class Permissions.Backend.GpuSettings : GLib.Object {
                 "net.hadess.SwitcherooControl", "/net/hadess/SwitcherooControl", "net.hadess.SwitcherooControl"
             );
             var dual = switcheroo.get_cached_property ("HasDualGpu");
-            available = settings != null && dual != null && dual.get_boolean ();
+            dual_gpu = dual != null && dual.get_boolean ();
         } catch (Error e) {
             debug ("switcheroo-control not available: %s", e.message);
         }
+
+        // Choosing a GPU per app means nothing when NVIDIA draws everything or no monitor is on the integrated GPU
+        try {
+            status_monitor = GLib.File.new_for_path (STATUS_PATH).monitor_file (NONE);
+            status_monitor.changed.connect (() => update_available ());
+        } catch (Error e) {
+            debug ("Cannot monitor %s: %s", STATUS_PATH, e.message);
+        }
+        update_available ();
 
         try {
             upower = new DBusProxy.for_bus_sync (
