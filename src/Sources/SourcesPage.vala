@@ -24,8 +24,13 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
 
     private Gee.ArrayList<SourceRow> rows;
     private Gtk.ListBox sources_list;
+    private Gtk.ListBox other_list;
+    private Granite.Box other_section;
     private Gtk.Label warning_label;
     private Gtk.Label error_label;
+    private Granite.Box progress_box;
+    private Gtk.Label progress_label;
+    private Gtk.ProgressBar progress_bar;
     private Granite.Box hidden_section;
     private Gtk.ListBox hidden_list;
     private Settings? appcenter_settings = null;
@@ -57,19 +62,23 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         add_source (FLATPARK, "oculus-source-flatpark", _("FlatPark"),
             _("Community catalog of vendor apps such as Chrome and Visual Studio Code, downloaded from the vendor's servers."), false);
 
-        // Anything else configured system-wide (for example added from a .flatpakref file)
-        try {
-            var installation = new Flatpak.Installation.system ();
-            foreach (var remote in installation.list_remotes ()) {
-                var name = remote.get_name ();
-                if (remote.get_noenumerate () || is_known_remote (name)) {
-                    continue;
-                }
+        // Everything else: remotes added from a .flatpakrepo or .flatpakref file, or on the command line, for the whole
+        // system or for this user only
+        other_list = new Gtk.ListBox () {
+            selection_mode = NONE
+        };
+        other_list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
 
-                add_source (name, "system-software-install", remote.get_title () ?? name, remote.get_url () ?? "", true);
-            }
+        try {
+            add_other_sources (new Flatpak.Installation.system (), false);
         } catch (Error e) {
-            warning ("Couldn't list Flatpak remotes: %s", e.message);
+            warning ("Couldn't read the Flatpak system installation: %s", e.message);
+        }
+
+        try {
+            add_other_sources (new Flatpak.Installation.user (), true);
+        } catch (Error e) {
+            warning ("Couldn't read the Flatpak user installation: %s", e.message);
         }
 
         warning_label = new Gtk.Label (
@@ -92,6 +101,20 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         };
         error_label.add_css_class (Granite.CssClass.ERROR);
 
+        // Shown while apps are being uninstalled or moved
+        progress_label = new Gtk.Label ("") {
+            xalign = 0,
+            ellipsize = END
+        };
+        progress_bar = new Gtk.ProgressBar ();
+        progress_box = new Granite.Box (VERTICAL, HALF) {
+            visible = false,
+            margin_start = 12,
+            margin_end = 12
+        };
+        progress_box.append (progress_label);
+        progress_box.append (progress_bar);
+
         // Apps hidden from their page in Software, each with a button to show it again
         hidden_list = new Gtk.ListBox () {
             selection_mode = NONE
@@ -102,11 +125,18 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         hidden_section.append (new Granite.HeaderLabel (_("Hidden Apps")) { margin_start = 12 });
         hidden_section.append (hidden_list);
 
+        other_section = new Granite.Box (VERTICAL, SINGLE);
+        other_section.append (new Granite.HeaderLabel (_("Other Sources")) { margin_start = 12 });
+        other_section.append (other_list);
+        update_other_visibility ();
+
         var box = new Granite.Box (VERTICAL, SINGLE);
         box.append (new Granite.HeaderLabel (_("Sources")) { margin_start = 12 });
         box.append (sources_list);
+        box.append (progress_box);
         box.append (warning_label);
         box.append (error_label);
+        box.append (other_section);
         box.append (hidden_section);
 
         child = new Gtk.ScrolledWindow () {
@@ -131,16 +161,48 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
 
     private void add_source (string id, string icon, string title, string subtitle, bool removable) {
         // A shipped source only appears when the image has its definition (or it is already configured)
-        if (id != OCULUS && !removable) {
+        if (id != OCULUS) {
             var remote = remote_name (id);
             if (!FileUtils.test (definition_path (remote), FileTest.EXISTS) && !remote_exists (remote)) {
                 return;
             }
         }
 
-        var row = new SourceRow (id, icon, title, subtitle, removable);
+        Flatpak.Installation installation;
+        try {
+            installation = new Flatpak.Installation.system ();
+        } catch (Error e) {
+            warning ("Couldn't read the Flatpak system installation: %s", e.message);
+            return;
+        }
+
+        var row = new SourceRow (id, icon, title, subtitle, removable, installation);
         sources_list.append (row);
         rows.add (row);
+    }
+
+    private void add_other_sources (Flatpak.Installation installation, bool is_user) {
+        try {
+            foreach (var remote in installation.list_remotes ()) {
+                var name = remote.get_name ();
+                if (!is_user && is_known_remote (name)) {
+                    continue;
+                }
+
+                var subtitle = is_user ? _("Only for you") : (remote.get_url () ?? "");
+                var row = new SourceRow (
+                    name, "system-software-install", remote.get_title () ?? name, subtitle, true, installation
+                );
+                other_list.append (row);
+                rows.add (row);
+            }
+        } catch (Error e) {
+            warning ("Couldn't list Flatpak remotes: %s", e.message);
+        }
+    }
+
+    private void update_other_visibility () {
+        other_section.visible = other_list.get_first_child () != null;
     }
 
     private void connect_row (SourceRow row) {
@@ -205,14 +267,18 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         }
     }
 
-    private static bool is_enabled (Flatpak.Installation installation, string id) {
-        var remote = find_remote (installation, remote_name (id));
+    private static bool is_enabled (SourceRow row) {
+        var remote = find_remote (row.installation, row.removable ? row.id : remote_name (row.id));
         if (remote == null || remote.get_disabled ()) {
             return false;
         }
 
+        if (row.removable) {
+            return true;
+        }
+
         var filtered = remote.get_filter () != null && remote.get_filter () != "";
-        switch (id) {
+        switch (row.id) {
             case FLATHUB_FILTERED:
                 return filtered;
             case FLATHUB_ALL:
@@ -224,13 +290,8 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
 
     // Show what the system really has
     private async void sync_state () {
-        try {
-            var installation = new Flatpak.Installation.system ();
-            foreach (var row in rows) {
-                row.toggle.active = is_enabled (installation, row.id);
-            }
-        } catch (Error e) {
-            warning ("Couldn't read the Flatpak system installation: %s", e.message);
+        foreach (var row in rows) {
+            row.toggle.active = is_enabled (row);
         }
 
         syncing = false;
@@ -241,21 +302,21 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         row.busy = true;
         error_label.visible = false;
 
-        var failure = yield change_remote (row.id, on);
+        string? failure = null;
+        var plan = on ? new RemovalPlan () : yield confirm_removal (row, false);
+        if (plan != null) {
+            failure = yield change_remote (row, on, plan);
+            finish_progress ();
+        }
 
         if (failure != null) {
             show_error (row, failure);
         }
 
-        // Reflect what actually happened, and keep the two Flathub rows exclusive
+        // Reflect what actually happened (also when the user cancelled), and keep the two Flathub rows exclusive
         syncing = true;
-        try {
-            var installation = new Flatpak.Installation.system ();
-            foreach (var other in rows) {
-                other.toggle.active = is_enabled (installation, other.id);
-            }
-        } catch (Error e) {
-            warning ("Couldn't read the Flatpak system installation: %s", e.message);
+        foreach (var other in rows) {
+            other.toggle.active = is_enabled (other);
         }
         syncing = false;
 
@@ -263,15 +324,25 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         update_warning ();
     }
 
-    // Removing a source only works while no app from it is installed: flatpak refuses otherwise, and the apps stay
+    // The delete button: uninstalls what came from the source (after asking), then removes it
     private async void remove_remote (SourceRow row) {
         row.busy = true;
         error_label.visible = false;
 
+        var plan = yield confirm_removal (row, true);
+        if (plan == null) {
+            row.busy = false;
+            return;
+        }
+
+        var installation = row.installation;
+        var name = row.id;
         string? failure = yield in_thread (() => {
-            var installation = new Flatpak.Installation.system ();
-            installation.remove_remote (row.id, null);
+            run_plan (installation, plan, report_progress);
+            report_progress (_("Removing the source…"), 1);
+            installation.remove_remote (name, null);
         });
+        finish_progress ();
 
         if (failure != null) {
             show_error (row, failure);
@@ -279,16 +350,356 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
             return;
         }
 
-        sources_list.remove (row);
+        row.parent_list ().remove (row);
         rows.remove (row);
+        update_other_visibility ();
+        update_warning ();
     }
 
-    // Turns a remote on or off through libflatpak (the system helper asks for authorization). Returns an error message.
-    private async string? change_remote (string id, bool on) {
-        var name = remote_name (id);
+    // What taking a source away does to what is installed: its apps are uninstalled; the runtimes and extensions that
+    // other apps need are moved to another enabled source that has them (reinstalled from there); what no other
+    // source has is uninstalled, along with the apps from other sources that can't run without it.
+    private class RemovalPlan {
+        public Gee.ArrayList<string> app_names = new Gee.ArrayList<string> ();
+        public Gee.ArrayList<string> dependent_names = new Gee.ArrayList<string> ();
+        public Gee.ArrayList<string> uninstall_refs = new Gee.ArrayList<string> ();
+        public Gee.HashMap<string, string> moves = new Gee.HashMap<string, string> (); // ref -> remote to reinstall from
+        public Gee.TreeSet<string> target_titles = new Gee.TreeSet<string> ();
+        public int unused = 0;
+
+        public bool is_empty {
+            get {
+                return uninstall_refs.is_empty && moves.is_empty;
+            }
+        }
+    }
+
+    // The runtime, SDK and ref of a ref, from its metadata; empty when it can't be read
+    private static Gee.ArrayList<string> needs_of (Flatpak.InstalledRef installed) {
+        var needs = new Gee.ArrayList<string> ();
+        try {
+            var keyfile = new KeyFile ();
+            var bytes = installed.load_metadata ();
+            keyfile.load_from_bytes (bytes, KeyFileFlags.NONE);
+            foreach (unowned var group in new string[] { "Application", "Runtime" }) {
+                foreach (unowned var key in new string[] { "runtime", "sdk" }) {
+                    if (keyfile.has_key (group, key)) {
+                        needs.add (keyfile.get_string (group, key));
+                    }
+                }
+            }
+        } catch (Error e) {
+            debug ("Couldn't read the metadata of %s: %s", installed.get_name (), e.message);
+        }
+
+        return needs;
+    }
+
+    // Whether `installed` (from another source) needs `candidate`: it names it as runtime or SDK, or the candidate is an
+    // extension of its runtime or of itself (by name, like org.freedesktop.Platform.GL.default). `direct` is the first.
+    private static bool depends_on (Flatpak.InstalledRef installed, Gee.List<string> needs, Flatpak.InstalledRef candidate, out bool direct) {
+        direct = false;
+        var wanted = "%s/%s/%s".printf (candidate.get_name (), candidate.get_arch (), candidate.get_branch ());
+        foreach (var need in needs) {
+            if (need == wanted) {
+                direct = true;
+                return true;
+            }
+        }
+
+        if (installed.get_arch () != candidate.get_arch ()) {
+            return false;
+        }
+
+        if (candidate.get_name ().has_prefix (installed.get_name () + ".")) {
+            return true;
+        }
+
+        foreach (var need in needs) {
+            var runtime = need.split ("/")[0];
+            if (candidate.get_name ().has_prefix (runtime + ".")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Another enabled source in the installation that has the same ref (the best by priority), or null
+    private static Flatpak.Remote? find_alternative (Flatpak.Installation installation, string excluded, Flatpak.InstalledRef installed) {
+        try {
+            foreach (var remote in installation.list_remotes ()) {
+                if (remote.get_name () == excluded || remote.get_disabled () || remote.get_noenumerate ()) {
+                    continue;
+                }
+
+                try {
+                    installation.fetch_remote_ref_sync (
+                        remote.get_name (), installed.get_kind (), installed.get_name (), installed.get_arch (), installed.get_branch ()
+                    );
+                    return remote;
+                } catch (Error e) {
+                    // not there
+                }
+            }
+        } catch (Error e) {
+            warning ("Couldn't list remotes: %s", e.message);
+        }
+
+        return null;
+    }
+
+    private static RemovalPlan make_plan (Flatpak.Installation installation, string remote) throws Error {
+        var plan = new RemovalPlan ();
+        var from_here = new Gee.ArrayList<Flatpak.InstalledRef> ();
+        var elsewhere = new Gee.ArrayList<Flatpak.InstalledRef> ();
+        foreach (var installed in installation.list_installed_refs ()) {
+            if (installed.get_origin () == remote) {
+                from_here.add (installed);
+            } else {
+                elsewhere.add (installed);
+            }
+        }
+
+        var needs = new Gee.HashMap<Flatpak.InstalledRef, Gee.ArrayList<string>> ();
+        foreach (var installed in elsewhere) {
+            needs[installed] = needs_of (installed);
+        }
+
+        var doomed = new Gee.HashSet<string> ();
+        foreach (var installed in from_here) {
+            var ref_string = installed.format_ref ();
+            if (installed.get_kind () == Flatpak.RefKind.APP) {
+                plan.app_names.add (installed.get_appdata_name () ?? installed.get_name ());
+                plan.uninstall_refs.add (ref_string);
+                continue;
+            }
+
+            Gee.ArrayList<Flatpak.InstalledRef> direct_users = new Gee.ArrayList<Flatpak.InstalledRef> ();
+            var needed = false;
+            foreach (var other in elsewhere) {
+                bool direct;
+                if (depends_on (other, needs[other], installed, out direct)) {
+                    needed = true;
+                    if (direct) {
+                        direct_users.add (other);
+                    }
+                }
+            }
+
+            if (!needed) {
+                plan.unused++;
+                plan.uninstall_refs.add (ref_string);
+                continue;
+            }
+
+            var alternative = find_alternative (installation, remote, installed);
+            if (alternative != null) {
+                plan.moves[ref_string] = alternative.get_name ();
+                plan.target_titles.add (alternative.get_title () ?? alternative.get_name ());
+                continue;
+            }
+
+            // Nothing else has it: it goes, and the apps that need it can't run
+            plan.unused++;
+            plan.uninstall_refs.add (ref_string);
+            foreach (var user in direct_users) {
+                if (doomed.add (user.format_ref ())) {
+                    plan.uninstall_refs.add (user.format_ref ());
+                    plan.dependent_names.add (user.get_appdata_name () ?? user.get_name ());
+                }
+            }
+        }
+
+        return plan;
+    }
+
+    private delegate void ProgressFn (string text, double fraction);
+
+    // Runs one transaction, reporting each operation and how far along it is. `before` operations of `total` are done.
+    private static void run_transaction (Flatpak.Transaction transaction, ProgressFn report, int before, int total) throws Error {
+        var finished = 0;
+        var text = "";
+        transaction.new_operation.connect ((operation, progress) => {
+            var id = operation.get_ref ().split ("/")[1];
+            text = operation.get_operation_type () == Flatpak.TransactionOperationType.INSTALL
+                ? _("Moving %s…").printf (id)
+                : _("Uninstalling %s…").printf (id);
+            report (text, (before + finished) / (double) total);
+            progress.changed.connect (() => {
+                report (text, (before + finished + progress.get_progress () / 100.0) / total);
+            });
+        });
+        transaction.operation_done.connect (() => {
+            finished++;
+            report (text, (before + finished) / (double) total);
+        });
+        transaction.run ();
+    }
+
+    // Moves first, so that a failure leaves everything installed; then the uninstalls
+    private static void run_plan (Flatpak.Installation installation, RemovalPlan plan, ProgressFn report) throws Error {
+        var total = plan.moves.size + plan.uninstall_refs.size;
+        var done = 0;
+
+        if (!plan.moves.is_empty) {
+            var move = new Flatpak.Transaction.for_installation (installation);
+            move.set_reinstall (true);
+            move.set_disable_dependencies (true);
+            move.set_disable_related (true);
+            foreach (var entry in plan.moves.entries) {
+                move.add_install (entry.value, entry.key, null);
+            }
+            run_transaction (move, report, done, total);
+            done += plan.moves.size;
+        }
+
+        if (!plan.uninstall_refs.is_empty) {
+            var removal = new Flatpak.Transaction.for_installation (installation);
+            removal.set_force_uninstall (true);
+            removal.set_disable_dependencies (true);
+            removal.set_disable_related (true);
+            foreach (var ref_string in plan.uninstall_refs) {
+                removal.add_uninstall (ref_string);
+            }
+            run_transaction (removal, report, done, total);
+        }
+    }
+
+    // Safe to call from the worker thread
+    private void report_progress (string text, double fraction) {
+        Idle.add (() => {
+            progress_label.label = text;
+            progress_bar.fraction = fraction.clamp (0, 1);
+            progress_box.visible = true;
+            return Source.REMOVE;
+        });
+    }
+
+    private void finish_progress () {
+        Idle.add (() => {
+            progress_box.visible = false;
+            return Source.REMOVE;
+        });
+    }
+
+    // Removing a remote only works while nothing from it is installed: libflatpak refuses otherwise. So work out what
+    // that means for what is installed, show it, and ask first. Returns the plan, or null when the user cancels.
+    private async RemovalPlan? confirm_removal (SourceRow row, bool deleting) {
+        var plan = new RemovalPlan ();
+
+        // Disabling the Oculus remote or one of the user's own remotes keeps what is installed
+        if (!deleting && (row.id == OCULUS || row.removable)) {
+            return plan;
+        }
+
+        var installation = row.installation;
+        var name = row.removable ? row.id : remote_name (row.id);
+
+        var failure = yield in_thread (() => {
+            plan = make_plan (installation, name);
+        });
+
+        if (failure != null) {
+            warning ("Couldn't tell what's installed from %s: %s", name, failure);
+            return new RemovalPlan ();
+        }
+
+        if (plan.is_empty) {
+            return plan;
+        }
+
+        var dialog = new Granite.MessageDialog (
+            deleting ? _("Remove “%s”?").printf (row.title) : _("Turn off “%s”?").printf (row.title),
+            plan.app_names.size > 0
+                ? ngettext (
+                    "%i app installed from this source will be uninstalled first.",
+                    "%i apps installed from this source will be uninstalled first.",
+                    plan.app_names.size
+                ).printf (plan.app_names.size)
+                : _("Components installed from this source have to be dealt with first."),
+            new ThemedIcon ("system-software-install"),
+            Gtk.ButtonsType.NONE
+        ) {
+            badge_icon = new ThemedIcon ("dialog-warning"),
+            modal = true,
+            transient_for = ((Gtk.Application) GLib.Application.get_default ()).active_window
+        };
+        dialog.custom_bin.orientation = VERTICAL;
+        dialog.custom_bin.spacing = 12;
+
+        if (plan.app_names.size > 0) {
+            dialog.custom_bin.append (names_list (plan.app_names));
+        }
+
+        if (!plan.moves.is_empty) {
+            dialog.custom_bin.append (note (ngettext (
+                "%i runtime or extension that other apps need will be moved to %s.",
+                "%i runtimes and extensions that other apps need will be moved to %s.",
+                plan.moves.size
+            ).printf (plan.moves.size, string.joinv (", ", plan.target_titles.to_array ()))));
+        }
+
+        if (!plan.dependent_names.is_empty) {
+            dialog.custom_bin.append (note (_("These apps from other sources need something that only this source has, so they will be uninstalled too:")));
+            dialog.custom_bin.append (names_list (plan.dependent_names));
+        }
+
+        if (plan.unused > 0) {
+            dialog.custom_bin.append (note (ngettext (
+                "%i runtime or extension that nothing else needs will be removed.",
+                "%i runtimes and extensions that nothing else needs will be removed.",
+                plan.unused
+            ).printf (plan.unused)));
+        }
+
+        dialog.add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
+        var confirm = dialog.add_button (
+            deleting ? _("Uninstall and Remove") : _("Uninstall and Turn Off"), Gtk.ResponseType.ACCEPT
+        );
+        confirm.add_css_class (Granite.CssClass.DESTRUCTIVE);
+
+        var accepted = false;
+        SourceFunc resume = confirm_removal.callback;
+        dialog.response.connect ((response) => {
+            accepted = response == Gtk.ResponseType.ACCEPT;
+            dialog.destroy ();
+            resume ();
+        });
+        dialog.present ();
+        yield;
+
+        return accepted ? plan : null;
+    }
+
+    private static Gtk.Widget names_list (Gee.List<string> names) {
+        return new Gtk.ScrolledWindow () {
+            child = new Gtk.Label (string.joinv ("\n", names.to_array ())) {
+                xalign = 0
+            },
+            hscrollbar_policy = NEVER,
+            max_content_height = 140,
+            propagate_natural_height = true
+        };
+    }
+
+    private static Gtk.Widget note (string text) {
+        var label = new Gtk.Label (text) {
+            wrap = true,
+            xalign = 0
+        };
+        label.add_css_class (Granite.CssClass.DIM);
+        return label;
+    }
+
+    // Turns a source on or off through libflatpak (the system helper asks for authorization). Returns an error message.
+    private async string? change_remote (SourceRow row, bool on, RemovalPlan plan) {
+        var id = row.id;
+        var removable = row.removable;
+        var installation = row.installation;
+        var name = removable ? id : remote_name (id);
 
         return yield in_thread (() => {
-            var installation = new Flatpak.Installation.system ();
             var remote = find_remote (installation, name);
 
             if (!on) {
@@ -296,11 +707,14 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
                     return;
                 }
 
-                if (name == "oculus") {
-                    // The Oculus remote is part of the image, so it is disabled, not removed
+                if (name == "oculus" || removable) {
+                    // The Oculus remote is part of the image, and the user's own remotes have a delete button, so
+                    // they are disabled, not removed
                     remote.set_disabled (true);
                     installation.modify_remote (remote, null);
                 } else {
+                    run_plan (installation, plan, report_progress);
+                    report_progress (_("Removing the source…"), 1);
                     installation.remove_remote (name, null);
                 }
 
@@ -320,10 +734,12 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
             }
 
             remote.set_disabled (false);
-            apply_filter (remote, id);
-            apply_gpg_verify (remote, id);
-            if (is_known_remote (name)) {
-                remote.set_prio (priority (id));
+            if (!removable) {
+                apply_filter (remote, id);
+                apply_gpg_verify (remote, id);
+                if (is_known_remote (name)) {
+                    remote.set_prio (priority (id));
+                }
             }
             installation.modify_remote (remote, null);
             refresh_appstream (installation, name);
@@ -435,6 +851,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         public string title { get; construct; }
         public string subtitle { get; construct; }
         public bool removable { get; construct; }
+        public Flatpak.Installation installation { get; construct; }
         public Gtk.Switch toggle { get; private set; }
         public bool busy {
             set {
@@ -450,8 +867,14 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         private Gtk.Spinner spinner;
         private Gtk.Button? remove_button = null;
 
-        public SourceRow (string id, string icon, string title, string subtitle, bool removable) {
+        // The list this row is in
+        public Gtk.ListBox parent_list () {
+            return (Gtk.ListBox) get_ancestor (typeof (Gtk.ListBox));
+        }
+
+        public SourceRow (string id, string icon, string title, string subtitle, bool removable, Flatpak.Installation installation) {
             Object (
+                installation: installation,
                 id: id,
                 icon: icon,
                 title: title,

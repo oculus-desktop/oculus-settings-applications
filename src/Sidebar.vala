@@ -7,6 +7,7 @@ public class Applications.Sidebar : Gtk.Box {
     public Gtk.Stack stack { get; construct; }
 
     private Gtk.SearchEntry search_entry;
+    private Gtk.ListBox listbox;
 
     class construct {
         set_css_name ("settingssidebar");
@@ -55,7 +56,7 @@ public class Applications.Sidebar : Gtk.Box {
         };
         headerbar.pack_end (search_toggle);
 
-        var listbox = new Gtk.ListBox () {
+        listbox = new Gtk.ListBox () {
             vexpand = true,
             selection_mode = BROWSE
         };
@@ -65,6 +66,7 @@ public class Applications.Sidebar : Gtk.Box {
         listbox.append (defaults_row);
         listbox.append (startup_row);
         listbox.append (sources_row);
+        listbox.select_row (defaults_row);
 
         var scrolled_window = new Gtk.ScrolledWindow () {
             child = listbox,
@@ -124,6 +126,35 @@ public class Applications.Sidebar : Gtk.Box {
 
             listbox.invalidate_filter ();
         });
+    }
+
+    // Selects one of the System rows by its page name, which also shows that page
+    public void select (string name) {
+        if (search_entry.text != "") {
+            search_entry.text = "";
+        }
+
+        for (var row = listbox.get_first_child (); row != null; row = row.get_next_sibling ()) {
+            var simple = row as SimpleSidebarRow;
+            if (simple != null && simple.icon_name == name) {
+                listbox.select_row (simple);
+                // Selecting the row that is already selected doesn't emit row_selected, so show the page here too
+                stack.visible_child_name = name;
+                return;
+            }
+        }
+
+        // Permissions has no row of its own, but one per app: show the first app
+        if (name == Plug.PERMISSIONS) {
+            for (var row = listbox.get_first_child (); row != null; row = row.get_next_sibling ()) {
+                if (row is Permissions.SidebarRow) {
+                    listbox.select_row ((Gtk.ListBoxRow) row);
+                    return;
+                }
+            }
+        }
+
+        stack.visible_child_name = name;
     }
 
     private bool filter_function (Gtk.ListBoxRow row) {

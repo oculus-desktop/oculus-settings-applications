@@ -28,6 +28,7 @@ public class Applications.Plug : Switchboard.Plug {
 
     private Gtk.Paned paned;
     private Gtk.Stack stack;
+    private Sidebar sidebar;
 
     public Plug () {
         GLib.Intl.bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
@@ -60,7 +61,7 @@ public class Applications.Plug : Switchboard.Plug {
             stack.add_named (new SoftwareSources.Plug (), SOURCES);
             stack.add_named (app_settings_view, PERMISSIONS);
 
-            var sidebar = new Sidebar (stack);
+            sidebar = new Sidebar (stack);
 
             paned = new Gtk.Paned (HORIZONTAL) {
                 start_child = sidebar,
@@ -87,15 +88,18 @@ public class Applications.Plug : Switchboard.Plug {
     }
 
     public override void search_callback (string location) {
+        // Switchboard may call this before the widget exists (settings://applications/sources on a cold start)
+        get_widget ();
+
         switch (location) {
             case STARTUP:
             case DEFAULTS:
             case PERMISSIONS:
             case SOURCES:
-                stack.set_visible_child_name (location);
+                sidebar.select (location);
                 break;
             default:
-                stack.set_visible_child_name (DEFAULTS);
+                sidebar.select (DEFAULTS);
                 break;
         }
     }
