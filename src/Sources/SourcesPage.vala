@@ -350,7 +350,9 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
             return;
         }
 
-        row.parent_list ().remove (row);
+        // The list wraps each SourceRow in a row of its own, and only that can be removed
+        var list_row = (Gtk.ListBoxRow) row.get_parent ();
+        ((Gtk.ListBox) list_row.get_parent ()).remove (list_row);
         rows.remove (row);
         update_other_visibility ();
         update_warning ();
@@ -866,11 +868,6 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
 
         private Gtk.Spinner spinner;
         private Gtk.Button? remove_button = null;
-
-        // The list this row is in
-        public Gtk.ListBox parent_list () {
-            return (Gtk.ListBox) get_ancestor (typeof (Gtk.ListBox));
-        }
 
         public SourceRow (string id, string icon, string title, string subtitle, bool removable, Flatpak.Installation installation) {
             Object (
