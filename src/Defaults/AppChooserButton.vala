@@ -5,10 +5,19 @@
 
 public class Defaults.AppChooserButton : Granite.Bin {
     public string content_type { get; construct; }
+    /** An XDG Intent rather than a content type, e.g. the Terminal Intent. */
+    public string? intent { get; construct; }
 
     public AppChooserButton (string content_type) {
         Object (
             content_type: content_type
+        );
+    }
+
+    public AppChooserButton.for_intent (string intent) {
+        Object (
+            content_type: "",
+            intent: intent
         );
     }
 
@@ -21,7 +30,13 @@ public class Defaults.AppChooserButton : Granite.Bin {
 
         // Ignore result of load so that we always continue to setup UI
         // with blank app_store
-        load_apps (apps_store, content_type);
+        if (intent != null) {
+            foreach (unowned var app in Intents.get_for_intent (intent, null)) {
+                apps_store.append (app);
+            }
+        } else {
+            load_apps (apps_store, content_type);
+        }
 
         // Expression to retrieve a reference of app_store
         var app_expr = new Gtk.ConstantExpression (typeof (ListStore), apps_store);
@@ -37,13 +52,30 @@ public class Defaults.AppChooserButton : Granite.Bin {
             factory = factory
         };
 
-        dropdown.selected = find_default_app_pos (apps_store, content_type);
+        if (intent != null) {
+            var default_app = Intents.get_default_for_intent (intent, null);
+            dropdown.selected = default_app != null ? find_app_pos (apps_store, default_app) : Gtk.INVALID_LIST_POSITION;
+            dropdown.notify["selected-item"].connect (() => {
+                var app = dropdown.selected_item as DesktopAppInfo;
+                if (app == null) {
+                    return;
+                }
 
-        dropdown.notify["selected-item"].connect (() => run_in_thread (() => {
-            var app = (AppInfo) dropdown.selected_item;
-            change_default (app, content_type);
-            return null;
-        }));
+                try {
+                    Intents.set_as_default_for_intent (app, intent, null);
+                } catch (Error e) {
+                    critical ("Error setting the default for %s: %s", intent, e.message);
+                }
+            });
+        } else {
+            dropdown.selected = find_default_app_pos (apps_store, content_type);
+
+            dropdown.notify["selected-item"].connect (() => run_in_thread (() => {
+                var app = (AppInfo) dropdown.selected_item;
+                change_default (app, content_type);
+                return null;
+            }));
+        }
 
         apps_store.bind_property ("n-items", dropdown, "sensitive", DEFAULT | SYNC_CREATE,
             (binding, _n_items, ref _sensitive) => {
@@ -76,6 +108,10 @@ public class Defaults.AppChooserButton : Granite.Bin {
             return Gtk.INVALID_LIST_POSITION;
         }
 
+        return find_app_pos (store, default_app);
+    }
+
+    private uint find_app_pos (ListStore store, AppInfo default_app) {
         uint pos;
         bool found = store.find_with_equal_func (default_app,
             ((a, b) => {

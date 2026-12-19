@@ -15,7 +15,7 @@ libdir = join_paths(prefix, get_option('libdir'))
 
 vapi_dir = join_paths(meson.current_source_dir(), 'vapi')
 add_project_arguments(
-    ['--vapidir', vapi_dir],
+    ['--vapidir', vapi_dir, '--pkg', 'gio-intents'],
     language: 'vala'
 )
 

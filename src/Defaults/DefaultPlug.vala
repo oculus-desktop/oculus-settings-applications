@@ -65,6 +65,11 @@ public class Defaults.Plug : Switchboard.SettingsPage {
             "application/pdf"
         );
 
+        var terminal_setting = new SettingsChild.for_intent (
+            _("Terminal"),
+            "org.freedesktop.Terminal1"
+        );
+
         var flowbox = new Gtk.FlowBox () {
             column_spacing = 24,
             row_spacing = 12,
@@ -83,6 +88,7 @@ public class Defaults.Plug : Switchboard.SettingsPage {
         flowbox.append (files_setting);
         flowbox.append (maps_setting);
         flowbox.append (pdf_setting);
+        flowbox.append (terminal_setting);
 
         child = flowbox;
         show_end_title_buttons = true;
@@ -91,6 +97,7 @@ public class Defaults.Plug : Switchboard.SettingsPage {
     private class SettingsChild : Gtk.FlowBoxChild {
         public string label { get; construct; }
         public string content_type { get; construct; }
+        public string? intent { get; construct; }
 
         private static Gtk.SizeGroup size_group;
 
@@ -101,6 +108,14 @@ public class Defaults.Plug : Switchboard.SettingsPage {
             );
         }
 
+        public SettingsChild.for_intent (string label, string intent) {
+            Object (
+                label: label,
+                content_type: "",
+                intent: intent
+            );
+        }
+
         static construct {
             size_group = new Gtk.SizeGroup (HORIZONTAL);
         }
@@ -108,9 +123,10 @@ public class Defaults.Plug : Switchboard.SettingsPage {
         construct {
             var setting_label = new Granite.HeaderLabel (label);
 
-            var app_chooser = new AppChooserButton (content_type) {
-                hexpand = true
-            };
+            var app_chooser = intent != null ?
+                            new AppChooserButton.for_intent (intent) :
+                            new AppChooserButton (content_type);
+            app_chooser.hexpand = true;
             setting_label.mnemonic_widget = app_chooser.get_first_child ();
 
             var box = new Gtk.Box (VERTICAL, 6);

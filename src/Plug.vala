@@ -126,6 +126,7 @@ public class Applications.Plug : Switchboard.Plug {
         search_results.set ("%s → %s → %s".printf (display_name, _("Default"), _("Text Editor")), DEFAULTS);
         search_results.set ("%s → %s → %s".printf (display_name, _("Default"), _("Image Viewer")), DEFAULTS);
         search_results.set ("%s → %s → %s".printf (display_name, _("Default"), _("File Browser")), DEFAULTS);
+        search_results.set ("%s → %s → %s".printf (display_name, _("Default"), _("Terminal")), DEFAULTS);
         return search_results;
     }
 }

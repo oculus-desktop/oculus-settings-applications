@@ -27,6 +27,11 @@ plug_files = files(
     'Permissions/Widgets/SidebarRow.vala'
 )
 
+# XDG Intents (the default terminal) are new in GLib 2.91
+if dependency('glib-2.0').version().version_compare('<2.91')
+    error('GLib 2.91 or newer is required')
+endif
+
 switchboard_dep = dependency('switchboard-3')
 switchboard_plugsdir = switchboard_dep.get_variable('plugsdir', pkgconfig_define: ['libdir', libdir])
 
@@ -39,6 +44,7 @@ shared_module(
         dependency('flatpak', version: '>=1.1.2'),
         dependency('glib-2.0', version: '>=2.34'),
         dependency('gio-2.0'),
+        dependency('gio-unix-2.0'),
         dependency('gobject-2.0'),
         dependency('granite-7', version: '>=7.8.0'),
         dependency('gtk4'),
