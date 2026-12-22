@@ -164,7 +164,7 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
 
         if (selected_app.is_game) {
             graphics_header.secondary_text = _("Choose which graphics card this game uses. This applies when opening the game also starts Steam or Lutris; if it is already running, the game uses the same card as it does.");
-        } else if (selected_app.id == "com.valvesoftware.Steam" || selected_app.id == "net.lutris.Lutris") {
+        } else if (selected_app.id == "com.valvesoftware.Steam" || selected_app.id == "net.lutris.Lutris" || selected_app.id == "com.epicgames.launcher") {
             graphics_header.secondary_text = _("Choose which graphics card this app and its games use. A change applies the next time the app starts.");
         } else {
             graphics_header.secondary_text = _("Choose which graphics card this app uses. This only applies when the app is opened from the dock or the Applications menu; apps started any other way, such as from a terminal or at login, use their default.");
