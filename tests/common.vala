@@ -1,6 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 // A home of its own for each test program, and what they share. Nothing of the person's is read or written.
 
+/* Granite asks the accounts service about the person, and calls its absence a critical */
+[DBus (name = "org.freedesktop.Accounts")]
+public class FakeAccounts : Object {
+    public ObjectPath find_user_by_name (string name) throws Error {
+        return new ObjectPath ("/org/freedesktop/Accounts/User1000");
+    }
+}
+
 namespace Common {
     string root;
 
@@ -64,12 +72,62 @@ namespace Common {
         return found;
     }
 
+    /* A private bus standing in for both the session and the system one. Nothing without dbus-daemon. */
+    TestDBus? private_bus () {
+        if (Environment.find_program_in_path ("dbus-daemon") == null) {
+            return null;
+        }
+        // Starting the bus unsets what GTK needs to reach the display server
+        var display = Environment.get_variable ("DISPLAY");
+        var runtime = Environment.get_variable ("XDG_RUNTIME_DIR");
+        var bus = new TestDBus (TestDBusFlags.NONE);
+        bus.up ();
+        if (display != null) {
+            Environment.set_variable ("DISPLAY", display, true);
+        }
+        if (runtime != null) {
+            Environment.set_variable ("XDG_RUNTIME_DIR", runtime, true);
+        }
+        Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", bus.get_bus_address (), true);
+        return bus;
+    }
+
+    /* Answering from a connection and thread of its own, so a call that blocks the test is still answered */
+    void serve_accounts (string address) {
+        var ready = new AsyncQueue<bool> ();
+        new Thread<void> ("accounts", () => {
+            var context = new MainContext ();
+            context.push_thread_default ();
+            try {
+                var connection = new DBusConnection.for_address_sync (
+                    address, DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION
+                );
+                connection.exit_on_close = false;
+                connection.register_object ("/org/freedesktop/Accounts", new FakeAccounts ());
+                connection.call_sync (
+                    "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                    new Variant ("(su)", "org.freedesktop.Accounts", 0), null, DBusCallFlags.NONE, -1
+                );
+                ready.push (true);
+                new MainLoop (context).run ();
+            } catch (Error e) {
+                error (e.message);
+            }
+        });
+        ready.pop ();
+    }
+
     int run (string[] args) {
         Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
-        if (!Gtk.init_check ()) {
+        var bus = private_bus ();
+        if (bus == null || !Gtk.init_check ()) {
             return 77;
         }
+        serve_accounts (bus.get_bus_address ());
         Granite.init ();
-        return Test.run ();
+        var status = Test.run ();
+        // Leaving without waiting for the connections, which the libraries keep
+        bus.stop ();
+        Process.exit (status);
     }
 }

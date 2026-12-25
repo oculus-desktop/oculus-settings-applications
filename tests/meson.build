@@ -9,7 +9,6 @@ test_schemas = custom_target('test-schemas',
 test_env = [
     'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
     'GSETTINGS_BACKEND=memory',
-    'DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent',
     'XDG_CURRENT_DESKTOP=Pantheon',
     'LANGUAGE=C'
 ]
