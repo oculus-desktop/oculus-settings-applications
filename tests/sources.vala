@@ -258,6 +258,10 @@ void set_up_page (void* fixture) {
 }
 
 void tear_down_page (void* fixture) {
+    // Also called for a case that a filtered run leaves out, which was never set up
+    if (window == null) {
+        return;
+    }
     window.destroy ();
     window = null;
     page = null;
