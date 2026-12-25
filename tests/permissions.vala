@@ -42,10 +42,38 @@ void test_game_row () {
     assert_cmpstr (header.secondary_text, CompareOperator.EQ, "Game");
 }
 
+// The settings are read once per program, so a computer that offers no choice is one of its own
+void test_no_gpu_choice () {
+    if (Test.subprocess ()) {
+        var path = Common.root + "/gpu-mode.json";
+        Common.put (path, "{\"gpu_choice\":false}");
+        Permissions.Backend.GpuSettings.status_path = path;
+        var gpu = Permissions.Backend.GpuSettings.get_default ();
+        assert_false (gpu.available);
+        // Once there is a choice again, a single graphics card still leaves nothing to choose
+        Common.put (path, "{\"gpu_choice\":true}");
+        assert_false (gpu.available);
+        return;
+    }
+    Test.trap_subprocess (null, 0, 0);
+    Test.trap_assert_passed ();
+}
+
+void set_up_choices (void* fixture) {
+    new Settings ("io.elementary.settings-daemon.graphics").reset ("app-gpu");
+}
+
+void tear_down_choices (void* fixture) {
+    set_up_choices (fixture);
+}
+
 int main (string[] args) {
     Common.sandbox ();
     Test.init (ref args);
-    Test.add_func ("/permissions/gpu-choices", test_gpu_choices);
-    Test.add_func ("/permissions/game-row", test_game_row);
-    return Common.run (args);
+    var suite = new TestSuite ("permissions");
+    Common.add_case (suite, "gpu-choices", set_up_choices, (fixture) => test_gpu_choices (), tear_down_choices);
+    Common.add_case (suite, "game-row", set_up_choices, (fixture) => test_game_row (), tear_down_choices);
+    Common.add_case (suite, "no-gpu-choice", set_up_choices, (fixture) => test_no_gpu_choice (), tear_down_choices);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Common.run_suites ();
 }

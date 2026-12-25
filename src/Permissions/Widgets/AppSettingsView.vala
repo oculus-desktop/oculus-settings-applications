@@ -180,17 +180,9 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
         // The first entry says what "default" means for this app, so it is never a bare "Default"
         var default_name = selected_app.prefers_nondefault_gpu ? discrete_name : integrated_name;
 
-        var model = new Gtk.StringList (null);
-        model.append (_("Default (%s)").printf (default_name));
-        model.append (integrated_name);
-        model.append (discrete_name);
-        graphics_plugged_in_row.model = model;
-
-        var model_battery = new Gtk.StringList (null);
-        model_battery.append (_("Default (%s)").printf (default_name));
-        model_battery.append (integrated_name);
-        model_battery.append (discrete_name);
-        graphics_battery_row.model = model_battery;
+        string[] names = { _("Default (%s)").printf (default_name), integrated_name, discrete_name };
+        set_names (graphics_plugged_in_row, names);
+        set_names (graphics_battery_row, names);
 
         var choices = gpu.get_choices (selected_app.id);
         graphics_plugged_in_row.selected = choice_to_index (choices[0]);
@@ -202,6 +194,17 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
             : _("%s, because the computer is plugged in").printf (in_use);
 
         updating_graphics = false;
+    }
+
+    // Saving a choice updates the rows while their selection is still changing: replacing a model that
+    // already says the same would free the selection object that is emitting the change
+    private static void set_names (Adw.ComboRow row, string[] names) {
+        var current = row.model as Gtk.StringList;
+        if (current != null && current.get_string (0) == names[0] && current.get_string (1) == names[1]
+            && current.get_string (2) == names[2]) {
+            return;
+        }
+        row.model = new Gtk.StringList (names);
     }
 
     private uint choice_to_index (string choice) {

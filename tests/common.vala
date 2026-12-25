@@ -1,14 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 // A home of its own for each test program, and what they share. Nothing of the person's is read or written.
 
-/* Granite asks the accounts service about the person, and calls its absence a critical */
-[DBus (name = "org.freedesktop.Accounts")]
-public class FakeAccounts : Object {
-    public ObjectPath find_user_by_name (string name) throws Error {
-        return new ObjectPath ("/org/freedesktop/Accounts/User1000");
-    }
-}
-
 namespace Common {
     string root;
 
@@ -115,6 +107,25 @@ namespace Common {
             }
         });
         ready.pop ();
+    }
+
+    // A case with a setup and a teardown of its own, run even when the one before it left something behind
+    void add_case (TestSuite suite, string name, TestFixtureFunc set_up, TestFixtureFunc body,
+                   TestFixtureFunc tear_down) {
+        suite.add (new TestCase (name, set_up, body, tear_down));
+    }
+
+    // Runs the suites on private buses, with a stand-in for the accounts service and one graphics card
+    int run_suites () {
+        var services = new Services (false);
+        Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
+        var result = 77;
+        if (Gtk.init_check ()) {
+            Granite.init ();
+            result = Test.run ();
+        }
+        services.stop ();
+        return result;
     }
 
     int run (string[] args) {

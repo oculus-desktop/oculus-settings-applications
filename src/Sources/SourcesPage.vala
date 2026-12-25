@@ -14,6 +14,9 @@
 public class SoftwareSources.Plug : Switchboard.SettingsPage {
     private const string DEFINITIONS_DIR = "/usr/share/oculus/remotes";
     private const string FILTER_PATH = "/usr/share/oculus/filters/in-image-apps.filter";
+    // Set by tests to use definitions of their own
+    public static string? definitions_dir;
+    public static string? filter_path;
 
     // Source ids; "flathub" and "flathub-all" are the same remote, with and without the filter
     private const string OCULUS = "oculus";
@@ -221,7 +224,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
     }
 
     private static string definition_path (string remote) {
-        return Path.build_filename (DEFINITIONS_DIR, remote + ".flatpakrepo");
+        return Path.build_filename (definitions_dir ?? DEFINITIONS_DIR, remote + ".flatpakrepo");
     }
 
     // Higher wins when the same app is in several remotes: Oculus (Flatpak's default of 1), Fedora, Flathub, FlatPark
@@ -764,8 +767,8 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
     }
 
     private static void apply_filter (Flatpak.Remote remote, string id) {
-        if (uses_filter (id) && FileUtils.test (FILTER_PATH, FileTest.EXISTS)) {
-            remote.set_filter (FILTER_PATH);
+        if (uses_filter (id) && FileUtils.test (filter_path ?? FILTER_PATH, FileTest.EXISTS)) {
+            remote.set_filter (filter_path ?? FILTER_PATH);
         } else if (id != OCULUS) {
             remote.set_filter ("");
         }

@@ -17,7 +17,7 @@ foreach name : ['startup', 'defaults', 'permissions', 'vr']
     test(name,
         executable(
             'test-' + name,
-            name + '.vala', 'common.vala', plug_files, conf_file,
+            name + '.vala', 'common.vala', 'services.vala', plug_files, conf_file,
             dependencies: plug_deps,
             build_by_default: false
         ),
@@ -25,3 +25,27 @@ foreach name : ['startup', 'defaults', 'permissions', 'vr']
         env: test_env
     )
 endforeach
+
+# The whole page, against private buses with stand-in services and Flatpak installations of its own
+test('apps',
+    executable(
+        'test-apps',
+        'apps.vala', 'common.vala', 'services.vala', 'flatpak.vala', plug_files, conf_file,
+        dependencies: plug_deps,
+        build_by_default: false
+    ),
+    depends: test_schemas,
+    env: test_env
+)
+
+# Changes a system installation of its own; needs root, as CI has, and skips otherwise
+test('sources',
+    executable(
+        'test-sources',
+        'sources.vala', 'common.vala', 'services.vala', 'flatpak.vala', plug_files, conf_file,
+        dependencies: plug_deps,
+        build_by_default: false
+    ),
+    depends: test_schemas,
+    env: test_env
+)

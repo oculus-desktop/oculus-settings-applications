@@ -10,10 +10,22 @@ string default_for (string type) {
     return info != null ? info.get_id () : "";
 }
 
-void test_page () {
-    var page = new Defaults.Plug ();
-    var window = new Gtk.Window () { child = page };
+Defaults.Plug page;
+Gtk.Window window;
+
+void set_up_page (void* fixture) {
+    page = new Defaults.Plug ();
+    window = new Gtk.Window () { child = page };
     window.present ();
+}
+
+void tear_down_page (void* fixture) {
+    window.destroy ();
+    window = null;
+    page = null;
+}
+
+void test_page () {
 
     var choosers = Common.find (page, typeof (Defaults.AppChooserButton));
     assert_cmpint (choosers.length, CompareOperator.EQ, 11);
@@ -45,7 +57,6 @@ void test_page () {
                              && default_for ("x-scheme-handler/http") == "second.desktop"
                              && default_for ("application/xhtml+xml") == "second.desktop");
     assert_cmpstr (default_for ("x-scheme-handler/https"), CompareOperator.EQ, "second.desktop");
-    window.destroy ();
 }
 
 int main (string[] args) {
@@ -64,6 +75,8 @@ int main (string[] args) {
     Common.put (Common.root + "/config/mimeapps.list",
                 "[Default Applications]\nx-scheme-handler/https=first.desktop\n");
     Test.init (ref args);
-    Test.add_func ("/defaults/page", test_page);
-    return Common.run (args);
+    var suite = new TestSuite ("defaults");
+    Common.add_case (suite, "page", set_up_page, (fixture) => test_page (), tear_down_page);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Common.run_suites ();
 }

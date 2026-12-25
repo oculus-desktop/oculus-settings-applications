@@ -6,4 +6,10 @@
       <default>{}</default>
     </key>
   </schema>
+  <!-- What Software installs, as far as hidden apps go -->
+  <schema id="io.elementary.appcenter.settings" path="/io/elementary/appcenter/settings/">
+    <key name="hidden-apps" type="as">
+      <default>[]</default>
+    </key>
+  </schema>
 </schemalist>

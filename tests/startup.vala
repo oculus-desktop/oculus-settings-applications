@@ -33,6 +33,30 @@ Startup.Widgets.AppChooser chooser () {
     assert_not_reached ();
 }
 
+Gtk.Window? window;
+
+// Each case starts with an empty autostart folder, and closes what it opened
+void set_up_folder (void* fixture) {
+    Startup.Utils.get_user_startup_dir ();
+}
+
+void tear_down_folder (void* fixture) {
+    if (window != null) {
+        window.destroy ();
+        window = null;
+    }
+    var path = autostart ("");
+    try {
+        var dir = Dir.open (path);
+        string? name;
+        while ((name = dir.read_name ()) != null) {
+            assert_cmpint (FileUtils.remove (autostart (name)), CompareOperator.EQ, 0);
+        }
+    } catch (FileError e) {
+        error (e.message);
+    }
+}
+
 void test_key_files () {
     var path = Common.root + "/files/one.desktop";
     Common.put (path, Common.desktop ("One", "Hidden=true\n"));
@@ -74,7 +98,7 @@ void test_page () {
     Common.put (Common.root + "/data/applications/player.desktop", Common.desktop ("Player"));
 
     var page = new Startup.Plug ();
-    var window = new Gtk.Window () { child = page };
+    window = new Gtk.Window () { child = page };
     window.present ();
 
     assert_cmpstr (string.joinv (",", names (page)), CompareOperator.EQ, "Alpha,Beta");
@@ -141,12 +165,9 @@ void test_page () {
     Common.spin_until (() => !("Late" in names (page)));
     Common.put (autostart ("late.desktop"), Common.desktop ("Later"));
     Common.spin_until (() => "Later" in names (page));
-
-    window.destroy ();
 }
 
 void test_monitor () {
-    Startup.Utils.get_user_startup_dir ();
     var monitor = new Startup.Backend.Monitor ();
     string[] events = {};
     monitor.file_created.connect ((path) => events += "created " + Path.get_basename (path));
@@ -163,8 +184,10 @@ void test_monitor () {
 int main (string[] args) {
     Common.sandbox ();
     Test.init (ref args);
-    Test.add_func ("/startup/key-files", test_key_files);
-    Test.add_func ("/startup/page", test_page);
-    Test.add_func ("/startup/monitor", test_monitor);
-    return Common.run (args);
+    var suite = new TestSuite ("startup");
+    Common.add_case (suite, "key-files", set_up_folder, (fixture) => test_key_files (), tear_down_folder);
+    Common.add_case (suite, "page", set_up_folder, (fixture) => test_page (), tear_down_folder);
+    Common.add_case (suite, "monitor", set_up_folder, (fixture) => test_monitor (), tear_down_folder);
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Common.run_suites ();
 }

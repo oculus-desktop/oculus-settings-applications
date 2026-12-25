@@ -36,6 +36,8 @@ public class Permissions.Backend.GpuSettings : GLib.Object {
     private GpuSettings () {}
 
     private const string STATUS_PATH = "/run/oculus/gpu-mode.json";
+    // Set by tests to use a file of their own
+    public static string? status_path;
     private bool dual_gpu = false;
     private GLib.FileMonitor? status_monitor = null;
 
@@ -43,7 +45,7 @@ public class Permissions.Backend.GpuSettings : GLib.Object {
         bool choice = true;
         try {
             string contents;
-            GLib.FileUtils.get_contents (STATUS_PATH, out contents);
+            GLib.FileUtils.get_contents (status_path ?? STATUS_PATH, out contents);
             choice = !contents.contains ("\"gpu_choice\":false");
         } catch (GLib.FileError e) {
             // No NVIDIA graphics: nothing limits the choice
@@ -76,10 +78,10 @@ public class Permissions.Backend.GpuSettings : GLib.Object {
 
         // Choosing a GPU per app means nothing when NVIDIA draws everything or no monitor is on the integrated GPU
         try {
-            status_monitor = GLib.File.new_for_path (STATUS_PATH).monitor_file (NONE);
+            status_monitor = GLib.File.new_for_path (status_path ?? STATUS_PATH).monitor_file (NONE);
             status_monitor.changed.connect (() => update_available ());
         } catch (Error e) {
-            debug ("Cannot monitor %s: %s", STATUS_PATH, e.message);
+            debug ("Cannot monitor %s: %s", status_path ?? STATUS_PATH, e.message);
         }
         update_available ();
 
