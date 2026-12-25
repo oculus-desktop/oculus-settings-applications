@@ -52,6 +52,11 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
     private PermissionSettingsWidget wallpaper_row;
 
     construct {
+        // Shown only until an app is selected, or when there are none
+        title = _("Permissions");
+        icon = new ThemedIcon ("application-default-icon");
+        description = _("Choose what apps can reach on this computer.");
+
         notify["selected-app"].connect (update_view);
 
         permission_box = new Gtk.ListBox () {
@@ -298,7 +303,7 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
             sensitive = true;
             update_property (Gtk.AccessibleProperty.LABEL, _("%s settings").printf (selected_app.name), -1);
             title = selected_app.name;
-            description = selected_app.description;
+            description = _("Choose which graphics card %s uses.").printf (Markup.escape_text (selected_app.name));
             icon = selected_app.icon;
             return;
         }
@@ -372,7 +377,7 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
 
         update_property (Gtk.AccessibleProperty.LABEL, _("%s permissions").printf (selected_app.name), -1);
         title = selected_app.name;
-        description = selected_app.description;
+        description = _("Choose what %s can reach on this computer.").printf (Markup.escape_text (selected_app.name));
         icon = selected_app.icon;
     }
 

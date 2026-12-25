@@ -139,10 +139,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         box.append (other_section);
         box.append (hidden_section);
 
-        child = new Gtk.ScrolledWindow () {
-            child = box,
-            hscrollbar_policy = NEVER
-        };
+        child = box;
         show_end_title_buttons = true;
 
         foreach (var row in rows) {
@@ -819,6 +816,9 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
 
         var hidden = appcenter_settings != null ? appcenter_settings.get_strv ("hidden-apps") : new string[0];
         hidden_section.visible = hidden.length > 0;
+        description = hidden.length > 0
+            ? _("Choose where apps come from, and see the ones you've hidden.")
+            : _("Choose where apps come from.");
 
         foreach (unowned var id in hidden) {
             var show_button = new Gtk.Button.with_label (_("Show")) {

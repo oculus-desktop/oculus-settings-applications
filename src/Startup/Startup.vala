@@ -14,6 +14,7 @@ public class Startup.Plug : Switchboard.SettingsPage {
     public Plug () {
         Object (
             title: _("Startup"),
+            description: _("Choose which apps open when you log in."),
             icon: new ThemedIcon ("preferences-desktop-startup")
         );
     }

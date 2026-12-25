@@ -10,6 +10,7 @@ public class Defaults.Plug : Switchboard.SettingsPage {
     public Plug () {
         Object (
             title: _("Defaults"),
+            description: _("Choose which apps open links, mail and files."),
             icon: new ThemedIcon ("preferences-system")
         );
     }
