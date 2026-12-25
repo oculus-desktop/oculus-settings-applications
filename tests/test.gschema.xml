@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What oculus-settings-daemon installs, as far as the graphics settings go -->
+<schemalist>
+  <schema id="io.elementary.settings-daemon.graphics" path="/io/elementary/settings-daemon/graphics/">
+    <key name="app-gpu" type="a{s(ss)}">
+      <default>{}</default>
+    </key>
+  </schema>
+</schemalist>

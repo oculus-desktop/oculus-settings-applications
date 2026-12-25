@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+// The Startup page: what it lists, and what it writes into the autostart folder.
+
+string autostart (string name) {
+    return Common.root + "/config/autostart/" + name;
+}
+
+string[] names (Gtk.Widget page) {
+    string[] result = {};
+    foreach (var row in Common.find (page, typeof (Startup.Widgets.AppRow))) {
+        result += ((Startup.Widgets.AppRow) row).app_info.name;
+    }
+    return result;
+}
+
+Startup.Widgets.AppRow row (Gtk.Widget page, string name) {
+    foreach (var candidate in Common.find (page, typeof (Startup.Widgets.AppRow))) {
+        if (((Startup.Widgets.AppRow) candidate).app_info.name == name) {
+            return (Startup.Widgets.AppRow) candidate;
+        }
+    }
+    assert_not_reached ();
+}
+
+Startup.Widgets.AppChooser chooser () {
+    var toplevels = Gtk.Window.get_toplevels ();
+    for (uint i = 0; i < toplevels.get_n_items (); i++) {
+        var window = toplevels.get_item (i) as Startup.Widgets.AppChooser;
+        if (window != null) {
+            return window;
+        }
+    }
+    assert_not_reached ();
+}
+
+void test_key_files () {
+    var path = Common.root + "/files/one.desktop";
+    Common.put (path, Common.desktop ("One", "Hidden=true\n"));
+    var file = new Startup.Backend.KeyFile (path);
+    assert_false (file.active);
+    file.active = true;
+    file.write_to_file ();
+    assert_true ("Hidden=false" in Common.read (path));
+
+    // GNOME's own switch, where a file has one, is the one that counts
+    Common.put (path, Common.desktop ("One", "X-GNOME-Autostart-enabled=false\n"));
+    file = new Startup.Backend.KeyFile (path);
+    assert_false (file.active);
+    file.active = true;
+    file.write_to_file ();
+    assert_true ("X-GNOME-Autostart-enabled=true" in Common.read (path));
+    assert_false ("Hidden" in Common.read (path));
+
+    // Only the single-name form without a trailing ";" is matched: the program splits these lists on ":"
+    string[] extras = { "", "NoDisplay=true\n", "OnlyShowIn=GNOME;\n", "OnlyShowIn=Pantheon\n", "NotShowIn=Pantheon\n" };
+    bool[] shown = { true, false, false, true, false };
+    for (int i = 0; i < extras.length; i++) {
+        Common.put (path, Common.desktop ("One", extras[i]));
+        assert_true (new Startup.Backend.KeyFile (path).show == shown[i]);
+    }
+
+    assert_true (Startup.Utils.is_desktop_file ("a.desktop"));
+    assert_false (Startup.Utils.is_desktop_file ("a.desktop~"));
+    assert_false (Startup.Utils.is_desktop_file ("a.txt"));
+}
+
+void test_page () {
+    Common.put (autostart ("beta.desktop"), Common.desktop ("Beta"));
+    Common.put (autostart ("alpha.desktop"), Common.desktop ("Alpha", "Hidden=true\n"));
+    Common.put (autostart ("secret.desktop"), Common.desktop ("Secret", "NoDisplay=true\n"));
+    Common.put (Common.root + "/system/applications/editor.desktop", Common.desktop ("Editor"));
+    Common.put (Common.root + "/data/applications/player.desktop", Common.desktop ("Player"));
+
+    var page = new Startup.Plug ();
+    var window = new Gtk.Window () { child = page };
+    window.present ();
+
+    assert_cmpstr (string.joinv (",", names (page)), CompareOperator.EQ, "Alpha,Beta");
+
+    // The switch writes the choice to the file
+    var toggle = (Gtk.Switch) Common.find (row (page, "Alpha"), typeof (Gtk.Switch))[0];
+    assert_false (toggle.active);
+    toggle.active = true;
+    assert_true ("Hidden=false" in Common.read (autostart ("alpha.desktop")));
+
+    // Choosing an installed app copies its file into the autostart folder
+    var dialog = chooser ();
+    var list = (Gtk.ListBox) Common.find (dialog, typeof (Gtk.ListBox))[0];
+    var choices = Common.find (list, typeof (Startup.Widgets.AppChooserRow));
+    assert_cmpint (choices.length, CompareOperator.EQ, 2);
+    assert_cmpstr (((Startup.Widgets.AppChooserRow) choices[0]).app_info.name, CompareOperator.EQ, "Editor");
+    var search = (Gtk.SearchEntry) Common.find (dialog, typeof (Gtk.SearchEntry))[0];
+    search.text = "about play";
+    Common.spin_until (() => !list.get_row_at_index (0).get_child_visible ());
+    assert_true (list.get_row_at_index (1).get_child_visible ());
+    list.row_activated (list.get_row_at_index (1));
+    assert_true ("Name=Player" in Common.read (autostart ("player.desktop")));
+    assert_cmpstr (string.joinv (",", names (page)), CompareOperator.EQ, "Alpha,Beta,Player");
+
+    // A typed command gets a file of its own
+    var entry = (Gtk.Entry) Common.find (dialog, typeof (Gtk.Entry))[0];
+    entry.text = "sleep 5";
+    entry.activate ();
+    assert_true ("Exec=sleep 5" in Common.read (autostart ("custom-command0.desktop")));
+    assert_cmpint (names (page).length, CompareOperator.EQ, 4);
+
+    // The remove button takes the file with it
+    var bin = (Gtk.Button) Common.find (row (page, "Beta"), typeof (Gtk.Button))[0];
+    bin.clicked ();
+    assert_false (FileUtils.test (autostart ("beta.desktop"), FileTest.EXISTS));
+    assert_false ("Beta" in names (page));
+
+    window.destroy ();
+}
+
+// The page doesn't keep its monitor alive, so it is driven on its own
+void test_monitor () {
+    Startup.Utils.get_user_startup_dir ();
+    var monitor = new Startup.Backend.Monitor ();
+    string[] events = {};
+    monitor.file_created.connect ((path) => events += "created " + Path.get_basename (path));
+    monitor.file_deleted.connect ((path) => events += "deleted " + Path.get_basename (path));
+
+    Common.put (autostart ("notes.txt"), "not an app");
+    Common.put (autostart ("gamma.desktop"), Common.desktop ("Gamma"));
+    Common.spin_until (() => "created gamma.desktop" in events);
+    FileUtils.remove (autostart ("gamma.desktop"));
+    Common.spin_until (() => "deleted gamma.desktop" in events);
+    assert_false ("created notes.txt" in events);
+}
+
+int main (string[] args) {
+    Common.sandbox ();
+    Test.init (ref args);
+    Test.add_func ("/startup/key-files", test_key_files);
+    Test.add_func ("/startup/page", test_page);
+    Test.add_func ("/startup/monitor", test_monitor);
+    return Common.run (args);
+}

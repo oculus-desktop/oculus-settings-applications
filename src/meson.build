@@ -35,22 +35,25 @@ endif
 switchboard_dep = dependency('switchboard-3')
 switchboard_plugsdir = switchboard_dep.get_variable('plugsdir', pkgconfig_define: ['libdir', libdir])
 
+plug_deps = [
+    dependency('flatpak', version: '>=1.1.2'),
+    dependency('glib-2.0', version: '>=2.34'),
+    dependency('gio-2.0'),
+    dependency('gio-unix-2.0'),
+    dependency('gobject-2.0'),
+    dependency('granite-7', version: '>=7.8.0'),
+    dependency('gtk4'),
+    dependency('libadwaita-1', version: '>=1.4'),
+    switchboard_dep
+
+]
+
 shared_module(
     meson.project_name(),
     gresource,
     plug_files,
     conf_file,
-    dependencies: [
-        dependency('flatpak', version: '>=1.1.2'),
-        dependency('glib-2.0', version: '>=2.34'),
-        dependency('gio-2.0'),
-        dependency('gio-unix-2.0'),
-        dependency('gobject-2.0'),
-        dependency('granite-7', version: '>=7.8.0'),
-        dependency('gtk4'),
-        dependency('libadwaita-1', version: '>=1.4'),
-        switchboard_dep
-    ],
+    dependencies: plug_deps,
     install: true,
     install_dir : join_paths(switchboard_plugsdir, 'personal')
 )
