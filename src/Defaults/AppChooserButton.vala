@@ -38,12 +38,9 @@ public class Defaults.AppChooserButton : Granite.Bin {
             load_apps (apps_store, content_type);
         }
 
-        // Expression to retrieve a reference of app_store
-        var app_expr = new Gtk.ConstantExpression (typeof (ListStore), apps_store);
-
         // Expression to retrieve a name of each AppInfo element in app_store
         var app_name_expr = new Gtk.CClosureExpression (
-            typeof (string), null, { app_expr },
+            typeof (string), null, {},
             (Callback) get_app_name,
             null, null
         );
@@ -144,7 +141,7 @@ public class Defaults.AppChooserButton : Granite.Bin {
         row.app_name = app.get_name ();
     }
 
-    private string get_app_name (AppInfo app) {
+    private static string get_app_name (AppInfo app) {
         return app.get_name ();
     }
 

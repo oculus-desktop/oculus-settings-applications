@@ -29,6 +29,10 @@ void test_page () {
         }
     }
 
+    Value name = {};
+    assert_true (browser.expression.evaluate (browser.model.get_item (0), ref name));
+    assert_cmpstr (name.get_string (), CompareOperator.EQ, "First Browser");
+
     // Nothing handles mail: nothing to choose
     assert_false (mail.sensitive);
     assert_true (browser.sensitive);
@@ -61,7 +65,5 @@ int main (string[] args) {
                 "[Default Applications]\nx-scheme-handler/https=first.desktop\n");
     Test.init (ref args);
     Test.add_func ("/defaults/page", test_page);
-    // Not fatal here: the drop-down's name expression is handed the list model instead of an app, which GLib reports
-    // as a critical whenever GTK evaluates it (AppChooserButton)
-    return Common.run (args, LogLevelFlags.LEVEL_ERROR);
+    return Common.run (args);
 }

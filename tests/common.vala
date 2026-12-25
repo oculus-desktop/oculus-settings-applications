@@ -64,8 +64,8 @@ namespace Common {
         return found;
     }
 
-    int run (string[] args, LogLevelFlags fatal = LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL) {
-        Log.set_always_fatal (fatal);
+    int run (string[] args) {
+        Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
         if (!Gtk.init_check ()) {
             return 77;
         }
