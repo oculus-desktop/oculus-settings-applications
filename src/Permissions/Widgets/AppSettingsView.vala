@@ -275,6 +275,10 @@ public class Permissions.Widgets.AppSettingsView : Switchboard.SettingsPage {
                     description = _("Connect to other devices on the network via SSH.");
                     icon_name = "utilities-terminal";
                     break;
+                case "hidraw=vr":
+                    description = _("Use the controllers, trackers and dongles of VR hardware.");
+                    icon_name = "input-gaming";
+                    break;
                 case "devices=dri":
                     description = _("Accelerate graphical output.");
                     icon_name = "application-x-firmware";

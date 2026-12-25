@@ -57,6 +57,7 @@ public class Permissions.Backend.App : GLib.Object {
         permission_names["sockets=cups"] = _("Printing");
         permission_names["sockets=ssh-auth"] = _("Secure Shell Agent");
         permission_names["devices=dri"] = _("GPU Acceleration");
+        permission_names["hidraw=vr"] = _("VR Controllers and Trackers");
     }
 
     construct {
@@ -147,6 +148,11 @@ public class Permissions.Backend.App : GLib.Object {
                     enabled = true;
                     break;
                 }
+            }
+
+            // Offered only to the apps made for it, not as a switch on every app
+            if (key.has_prefix ("hidraw=") && !standard && !enabled) {
+                return;
             }
 
             var s = new Backend.PermissionSettings (key, standard) {
@@ -269,44 +275,29 @@ public class Permissions.Backend.App : GLib.Object {
                 var key = key_value_pair[0];
 
                 var value = key_value_pair[1];
+                // An override allows with "value" and takes away with "!value"
+                var negated = "!" + value;
 
+                var values_list = new Gee.ArrayList<string> ();
                 if (key_file.has_group (GROUP) && key_file.has_key (GROUP, key)) {
-                    try {
-                        var existing_value = key_file.get_value (GROUP, key);
-
-                        var existing_values = existing_value.split (";");
-                        var values_list = new Gee.HashSet<string> ();
-
-                        foreach (var existing_value_entry in existing_values) {
-                            if (existing_value_entry.length > 0) {
-                                values_list.add (existing_value_entry);
-                            }
+                    foreach (var entry in key_file.get_string_list (GROUP, key)) {
+                        if (entry.length > 0 && entry != value && entry != negated) {
+                            values_list.add (entry);
                         }
-
-                        if (values_list.contains (value) && setting.enabled == setting.standard) {
-                            values_list.remove (value);
-                        } else if (!values_list.contains (value) && setting.enabled != setting.standard) {
-                            values_list.add (value);
-                        }
-
-                        var new_values = values_list.to_array ();
-                        var new_value = string.joinv (";", new_values);
-
-                        if (new_value.length > 0) {
-                            key_file.set_value (GROUP, key, new_value);
-                        } else {
-                            key_file.remove_key (GROUP, key);
-
-                            if (key_file.get_keys (GROUP).length == 0) {
-                                key_file.remove_group (GROUP);
-                            }
-                        }
-                    } catch (GLib.KeyFileError e) {
-                        debug (e.message);
                     }
-                } else {
-                    if (setting.enabled != setting.standard) {
-                        key_file.set_value (GROUP, key, value);
+                }
+
+                if (setting.enabled != setting.standard) {
+                    values_list.add (setting.enabled ? value : negated);
+                }
+
+                if (values_list.size > 0) {
+                    key_file.set_string_list (GROUP, key, values_list.to_array ());
+                } else if (key_file.has_group (GROUP) && key_file.has_key (GROUP, key)) {
+                    key_file.remove_key (GROUP, key);
+
+                    if (key_file.get_keys (GROUP).length == 0) {
+                        key_file.remove_group (GROUP);
                     }
                 }
             }
