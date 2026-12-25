@@ -8,6 +8,7 @@
 
 public class Startup.Plug : Switchboard.SettingsPage {
     private Controller controller;
+    private Backend.Monitor monitor;
     private Gtk.ListBox list;
     private Widgets.AppChooser app_chooser;
 
@@ -71,7 +72,7 @@ public class Startup.Plug : Switchboard.SettingsPage {
             modal = true
         };
 
-        var monitor = new Backend.Monitor ();
+        monitor = new Backend.Monitor ();
         controller = new Controller (this);
 
         add_button.clicked.connect (() => {
@@ -90,9 +91,8 @@ public class Startup.Plug : Switchboard.SettingsPage {
 
         drop_target.drop.connect (on_drag_data_received);
 
-        monitor.file_created.connect ((path) => {
-            add_app (Backend.KeyFileFactory.get_or_create (path));
-        });
+        monitor.file_created.connect (add_autostart_file);
+        monitor.file_edited.connect (add_autostart_file);
 
         monitor.file_deleted.connect ((path) => {
             remove_app_from_path (path);
@@ -134,6 +134,23 @@ public class Startup.Plug : Switchboard.SettingsPage {
 
     public void init_app_chooser (Gee.Collection <Entity.AppInfo?> app_infos) {
         app_chooser.init_list (app_infos);
+    }
+
+    private void add_autostart_file (string path) {
+        unowned var child = list.get_first_child ();
+        while (child != null) {
+            if (child is Widgets.AppRow && ((Widgets.AppRow) child).app_info.path == path) {
+                return;
+            }
+
+            child = child.get_next_sibling ();
+        }
+
+        // Read afresh: the name may have belonged to another file before. A file still being written has no name yet.
+        var key_file = new Backend.KeyFile (path);
+        if (key_file.show && key_file.create_app_info ().name != "") {
+            add_app (key_file);
+        }
     }
 
     private void create_file (string path) {

@@ -51,9 +51,11 @@ void test_key_files () {
     assert_true ("X-GNOME-Autostart-enabled=true" in Common.read (path));
     assert_false ("Hidden" in Common.read (path));
 
-    // Only the single-name form without a trailing ";" is matched: the program splits these lists on ":"
-    string[] extras = { "", "NoDisplay=true\n", "OnlyShowIn=GNOME;\n", "OnlyShowIn=Pantheon\n", "NotShowIn=Pantheon\n" };
-    bool[] shown = { true, false, false, true, false };
+    string[] extras = {
+        "", "NoDisplay=true\n", "OnlyShowIn=GNOME;\n", "OnlyShowIn=Pantheon\n", "OnlyShowIn=Pantheon;\n",
+        "OnlyShowIn=GNOME;Pantheon;\n", "NotShowIn=Pantheon;\n", "NotShowIn=GNOME;Pantheon;\n", "NotShowIn=GNOME;\n"
+    };
+    bool[] shown = { true, false, false, true, true, true, false, false, true };
     for (int i = 0; i < extras.length; i++) {
         Common.put (path, Common.desktop ("One", extras[i]));
         assert_true (new Startup.Backend.KeyFile (path).show == shown[i]);
@@ -110,10 +112,39 @@ void test_page () {
     assert_false (FileUtils.test (autostart ("beta.desktop"), FileTest.EXISTS));
     assert_false ("Beta" in names (page));
 
+    // Writing a listed file again leaves its row alone
+    var alpha = row (page, "Alpha");
+    toggle.active = false;
+    toggle.active = true;
+
+    // Changes made by others are followed while the page is open
+    Common.put (autostart ("unlisted.desktop"), Common.desktop ("Unlisted", "NotShowIn=Pantheon;\n"));
+    Common.put (autostart ("delta.desktop"), Common.desktop ("Delta"));
+    Common.spin_until (() => "Delta" in names (page));
+    assert_false ("Unlisted" in names (page));
+    assert_true (row (page, "Alpha") == alpha);
+    assert_cmpint (names (page).length, CompareOperator.EQ, 4);
+    FileUtils.remove (autostart ("delta.desktop"));
+    Common.spin_until (() => !("Delta" in names (page)));
+
+    // A file that is filled in after it appears is listed once it is
+    var late = FileStream.open (autostart ("late.desktop"), "w");
+    var deadline = get_monotonic_time () + TimeSpan.SECOND;
+    Common.spin_until (() => get_monotonic_time () > deadline);
+    late.puts (Common.desktop ("Late"));
+    late = null;
+    Common.spin_until (() => "Late" in names (page));
+    assert_cmpint (names (page).length, CompareOperator.EQ, 4);
+
+    // A file name used again shows what is in it now
+    FileUtils.remove (autostart ("late.desktop"));
+    Common.spin_until (() => !("Late" in names (page)));
+    Common.put (autostart ("late.desktop"), Common.desktop ("Later"));
+    Common.spin_until (() => "Later" in names (page));
+
     window.destroy ();
 }
 
-// The page doesn't keep its monitor alive, so it is driven on its own
 void test_monitor () {
     Startup.Utils.get_user_startup_dir ();
     var monitor = new Startup.Backend.Monitor ();

@@ -54,8 +54,8 @@ public class Startup.Backend.KeyFile : GLib.Object {
             }
 
             var current_desktop = Environment.get_variable ("XDG_CURRENT_DESKTOP").split (":");
-            var only_show_in = keyfile_get_string (KeyFileDesktop.KEY_ONLY_SHOW_IN).split (":");
-            var not_show_in = keyfile_get_string (KeyFileDesktop.KEY_NOT_SHOW_IN).split (":");
+            var only_show_in = keyfile_get_string_list (KeyFileDesktop.KEY_ONLY_SHOW_IN);
+            var not_show_in = keyfile_get_string_list (KeyFileDesktop.KEY_NOT_SHOW_IN);
 
             foreach (unowned var desktop in current_desktop) {
                 if (desktop in only_show_in) {
@@ -157,6 +157,16 @@ public class Startup.Backend.KeyFile : GLib.Object {
         }
 
         return "";
+    }
+
+    private string[] keyfile_get_string_list (string key) {
+        try {
+            return keyfile.get_string_list (KeyFileDesktop.GROUP, key);
+        } catch (KeyFileError e) {
+            debug (e.message);
+        }
+
+        return {};
     }
 
     private string keyfile_get_locale_string (string key) {
