@@ -14,7 +14,7 @@ test_env = [
     'LANGUAGE=C'
 ]
 
-foreach name : ['startup', 'defaults', 'permissions']
+foreach name : ['startup', 'defaults', 'permissions', 'vr']
     test(name,
         executable(
             'test-' + name,
