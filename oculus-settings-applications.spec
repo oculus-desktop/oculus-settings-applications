@@ -22,10 +22,10 @@ BuildRequires:  pkgconfig(glib-2.0) >= 2.91
 Requires:       glib2 >= 2.91
 Requires:       desktop-file-utils >= 0.29
 BuildRequires:  pkgconfig(gobject-2.0)
-BuildRequires:  pkgconfig(granite-7)
+BuildRequires:  pkgconfig(granite-9)
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(libadwaita-1)
-BuildRequires:  pkgconfig(switchboard-3)
+BuildRequires:  pkgconfig(orbylissettings)
 BuildRequires:  dbus-daemon
 BuildRequires:  xorg-x11-server-Xvfb
 
@@ -55,7 +55,7 @@ xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- meson test -C %{_vpat
 
 %files -f com.oculusdesktop.settings.applications.lang
 %license COPYING
-%{_libdir}/switchboard-3/
+%{_libdir}/orbylissettings/
 %{_datadir}/icons/hicolor/32x32/apps/com.oculusdesktop.settings.applications.svg
 %{_datadir}/icons/hicolor/32x32@2/apps/com.oculusdesktop.settings.applications.svg
 %{_datadir}/icons/hicolor/48x48/apps/com.oculusdesktop.settings.applications.svg

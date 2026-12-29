@@ -81,7 +81,7 @@ public class Applications.Sidebar : Gtk.Box {
         toolbarview.add_top_bar (search_revealer);
 
         append (toolbarview);
-        add_css_class (Granite.STYLE_CLASS_SIDEBAR);
+        add_css_class ("sidebar");
 
         Permissions.Backend.AppManager.get_default ().apps.foreach ((id, app) => {
             var app_entry = new Permissions.SidebarRow (app);

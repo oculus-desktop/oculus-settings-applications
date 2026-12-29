@@ -8,7 +8,7 @@
 You'll need the following dependencies:
 
 * libadwaita-1-dev
-* libswitchboard-3-dev
+* liborbylissettings-dev
 * libflatpak-dev
 * libgranite-7-dev >= 7.8.0
 * libgtk-4-dev

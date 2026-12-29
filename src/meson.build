@@ -32,7 +32,7 @@ if dependency('glib-2.0').version().version_compare('<2.91')
     error('GLib 2.91 or newer is required')
 endif
 
-switchboard_dep = dependency('switchboard-3')
+switchboard_dep = dependency('orbylissettings')
 switchboard_plugsdir = switchboard_dep.get_variable('plugsdir', pkgconfig_define: ['libdir', libdir])
 
 plug_deps = [
@@ -41,7 +41,7 @@ plug_deps = [
     dependency('gio-2.0'),
     dependency('gio-unix-2.0'),
     dependency('gobject-2.0'),
-    dependency('granite-7', version: '>=7.8.0'),
+    dependency('granite-9', version: '>=9.0.0'),
     dependency('gtk4'),
     dependency('libadwaita-1', version: '>=1.4'),
     switchboard_dep

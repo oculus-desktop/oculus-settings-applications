@@ -53,7 +53,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         sources_list = new Gtk.ListBox () {
             selection_mode = NONE
         };
-        sources_list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
+        sources_list.add_css_class ("rich-list");
 
         add_source (OCULUS, "com.oculusdesktop.software", _("Oculus Apps"),
             _("Apps built and tested for %s.").printf (os_name), false);
@@ -70,7 +70,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         other_list = new Gtk.ListBox () {
             selection_mode = NONE
         };
-        other_list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
+        other_list.add_css_class ("rich-list");
 
         try {
             add_other_sources (new Flatpak.Installation.system (), false);
@@ -122,7 +122,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
         hidden_list = new Gtk.ListBox () {
             selection_mode = NONE
         };
-        hidden_list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
+        hidden_list.add_css_class ("rich-list");
 
         hidden_section = new Granite.Box (VERTICAL, SINGLE);
         hidden_section.append (new Granite.HeaderLabel (_("Hidden Apps")) { margin_start = 12 });
@@ -915,7 +915,7 @@ public class SoftwareSources.Plug : Switchboard.SettingsPage {
                     tooltip_text = _("Remove source"),
                     valign = CENTER
                 };
-                remove_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+                remove_button.add_css_class ("flat");
                 remove_button.clicked.connect (() => remove_requested ());
                 append (remove_button);
             }

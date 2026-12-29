@@ -31,7 +31,7 @@ public class Startup.Plug : Switchboard.SettingsPage {
             hexpand = true,
             vexpand = true
         };
-        list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
+        list.add_css_class ("rich-list");
         list.set_placeholder (empty_alert);
         list.set_sort_func (sort_function);
 
@@ -51,10 +51,10 @@ public class Startup.Plug : Switchboard.SettingsPage {
             margin_top = 3,
             margin_bottom = 3
         };
-        add_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+        add_button.add_css_class ("flat");
 
         var actionbar = new Gtk.ActionBar ();
-        actionbar.add_css_class (Granite.STYLE_CLASS_FLAT);
+        actionbar.add_css_class ("flat");
         actionbar.pack_start (add_button);
 
         var box = new Gtk.Box (VERTICAL, 0);
